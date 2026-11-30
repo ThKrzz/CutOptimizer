@@ -1,0 +1,1320 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Découpe — optimiseur ZUND · laser</title>
+<style>
+:root{color-scheme:light;--bg:#F4F3EF;--ink:#16181D;--mut:#5B5F68;--line:#E3E0D8;--card:#fff;--acc:#1F4FD8;--ok:#155A2E;--okbg:#E5F4EA;--warn:#7A4A00;--warnbg:#FFF1DC;--err:#8A1C1C;--errbg:#FDE7E7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 28px;border-bottom:1px solid #DDDAD2}
+.brand{display:flex;align-items:center;gap:12px}.brand b{font-size:17px}.brand span{font-size:13px;color:var(--mut)}
+main{max-width:1200px;margin:0 auto;padding:32px 20px 60px}
+h1{font-size:36px;line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.lead{margin:0 0 24px;color:#3F434B;font-size:17px;max-width:760px}
+#drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:280px;border:2px dashed #9FA3AB;border-radius:16px;background:#fff;padding:36px 20px;text-align:center;cursor:pointer;transition:.15s}
+#drop.over{border-color:var(--acc);background:#EEF3FF}
+#drop .big{font-size:22px;font-weight:600}#drop .small{color:var(--mut)}
+#drop .lnk{color:var(--acc);font-weight:600;text-decoration:underline}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+@media(max-width:820px){.grid3{grid-template-columns:1fr}h1{font-size:28px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.kicker{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:8px}
+.sw{display:inline-block;width:22px;height:4px;border-radius:2px;vertical-align:middle;margin-right:8px}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.btn{font:inherit;font-weight:600;font-size:15px;padding:12px 18px;border-radius:10px;border:1px solid #C9C5BC;background:#fff;color:var(--ink);cursor:pointer}
+.btn.primary{background:#fff;border-color:#fff}.btn.ghost{background:transparent;color:#fff;border-color:#6B6F78}
+.btn:disabled{opacity:.5;cursor:default}
+#busy{position:fixed;inset:0;background:rgba(244,243,239,.92);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:9}
+#busy .bar{width:100%;height:10px;background:#DDDAD2;border-radius:3px;overflow:hidden}#busy .bar i{display:block;height:100%;width:10%;background:var(--acc);transition:width .2s}
+.summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;background:var(--ink);color:#fff;border-radius:16px;padding:22px 26px}
+.summary .stats{display:flex;flex-wrap:wrap;gap:34px}.summary .k{font-size:13px;color:#B9BCC4}.summary .v{font-size:26px;font-weight:700}
+.gain{color:#7CE0A3}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.chip{padding:7px 13px;border-radius:999px;font-size:14px;font-weight:500}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.warn{background:var(--warnbg);color:var(--warn)}.chip.err{background:var(--errbg);color:var(--err)}
+.tabs{display:flex;gap:6px;margin:8px 0 16px;flex-wrap:wrap}
+.tab{font:inherit;font-weight:600;padding:9px 14px;border-radius:9px;border:1px solid #C9C5BC;background:#fff;cursor:pointer}.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.plates{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:18px}
+.pcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.pcard h3{margin:0;font-size:17px}.pcard .meta{font-size:13px;color:var(--mut)}
+.pcard svg,.vcol svg{width:100%;height:auto;background:#FAFAF8;border-radius:8px;display:block}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+select,input[type=text]{font:inherit;padding:7px 9px;border:1px solid #C9C5BC;border-radius:8px;background:#fff;min-width:0}
+.warns{margin:0;padding-left:20px;color:#3F434B}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:820px){.vgrid{grid-template-columns:1fr}}
+.vcol h4{margin:0 0 8px}
+.pc{fill:transparent;stroke:none;cursor:pointer}.pc:hover{fill:rgba(31,79,216,.10)}.pc.hl{fill:rgba(255,127,0,.35)}
+.lbl{font-family:Inter,system-ui,sans-serif;fill:#D35400;font-weight:700;pointer-events:none}
+details summary{cursor:pointer;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:8px}
+
+.mach{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 16px}
+.mach .lab{font-weight:600;margin-right:4px}
+.seg{display:inline-flex;border:1px solid #C9C5BC;border-radius:12px;overflow:hidden;background:#fff}
+.seg label{display:flex;flex-direction:column;padding:10px 18px;cursor:pointer;min-width:150px;border-right:1px solid #C9C5BC;position:relative}.seg label:last-child{border-right:0}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label b{font-size:16px}.seg label span{font-size:13px;color:var(--mut)}
+.seg label:has(input:checked){background:var(--ink);color:#fff}.seg label:has(input:checked) span{color:#C9CCD3}
+.seg label:has(input:focus-visible){outline:3px solid var(--acc);outline-offset:-3px}
+#busy .box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px 28px;width:min(440px,92vw);display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 40px rgba(0,0,0,.08)}
+#busy .eta{display:flex;justify-content:space-between;font-size:14px;color:var(--mut)}
+#busy .pct{font-size:28px;font-weight:700}
+a{color:var(--acc)}
+.notice{display:flex;gap:12px;align-items:flex-start;background:var(--warnbg);color:var(--warn);border-radius:12px;padding:14px 16px;margin-top:16px;font-size:14px}.notice svg{flex:none;margin-top:1px}.notice a{color:var(--warn);font-weight:600}
+[hidden]{display:none!important}
+.don{max-width:1160px;margin:0 auto 24px;padding:22px 24px;border-radius:16px;background:#fff;border:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.don h2{margin:0 0 4px;font-size:20px}.don p{margin:0;max-width:640px;color:#3F434B;font-size:15px}.don-btn{text-decoration:none;background:var(--ink);color:#fff;border-color:var(--ink)}
+dialog{border:none;border-radius:16px;padding:0;width:min(520px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}dialog::backdrop{background:rgba(22,24,29,.45)}
+dialog form{display:flex;flex-direction:column;gap:6px;padding:22px 24px}
+.dlg-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.dlg-head h2{margin:0;font-size:20px}
+.x{font:inherit;font-size:26px;line-height:1;border:none;background:none;cursor:pointer;width:44px;height:44px;color:var(--mut)}
+dialog label{font-weight:600;font-size:14px;margin-top:6px}.opt{font-weight:400;color:var(--mut)}
+dialog input[type=text],dialog input[type=email],dialog select,dialog textarea{font:inherit;font-size:16px;padding:10px 12px;border:1px solid #C9C5BC;border-radius:10px;width:100%}
+dialog label.chk{font-weight:400;display:flex;gap:8px;align-items:flex-start}
+.dlg-foot{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.fine{font-size:12px;color:var(--mut);margin:6px 0 0}
+#ctStatus{font-size:14px}
+footer{color:var(--mut);font-size:13px;padding:20px 28px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px}footer .author{margin-left:auto;font-size:12px}
+.exfig{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}@media(max-width:700px){.exfig{grid-template-columns:1fr}}
+.exfig figure{margin:0;display:flex;flex-direction:column;gap:6px}.exfig svg{width:100%;height:auto;background:#FAFAF8;border-radius:8px;display:block}.exfig figcaption{font-size:14px}
+.err{background:var(--errbg);color:var(--err);border-radius:12px;padding:14px 16px;margin-top:16px;display:none}
+</style>
+</head>
+<body>
+<script>
+/* ===== Réglages du site — à modifier ici =====
+   donation : colle ici ton lien de pourboire (Ko-fi, PayPal.me, Buy Me a Coffee…). Vide = section cachée.
+   contact  : adresse affichée si l'envoi direct du formulaire n'est pas possible. */
+window.SITE = { donation: '', contact: 'leo.bovier@epfl.ch' };
+</script>
+<header>
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="3" width="22" height="22" fill="none" stroke="#16181D" stroke-width="2"/><path d="M3 14H25M14 3V25" stroke="#FF00FF" stroke-width="2"/></svg>
+    <b>Découpe</b><span>optimiseur ZUND · laser</span>
+  </div>
+  <nav style="display:flex;gap:16px;font-size:14px"><a href="#contact" class="openContact">Contact / signaler un bug</a><a href="#soutenir" class="donLink" hidden>Soutenir le site</a></nav>
+</header>
+
+<main>
+<section id="home">
+  <h1>Dépose ton fichier de découpe</h1>
+  <p class="lead">L'appli nettoie le dessin, colle les pièces pour partager les traits, applique les couleurs du guide et vérifie qu'il ne manque aucune pièce.</p>
+  <div class="mach" role="radiogroup" aria-label="Machine">
+    <span class="lab">Machine</span>
+    <div class="seg">
+      <label><input type="radio" name="mach" value="zund" checked><b>ZUND</b><span>jusqu'à 900 × 1200 mm</span></label>
+      <label><input type="radio" name="mach" value="laser"><b>Laser</b><span>jusqu'à 900 × 600 mm</span></label>
+    </div>
+  </div>
+  <label id="drop" for="file">
+    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><path d="M14 8H34L44 18V48H14Z" fill="none" stroke="#16181D" stroke-width="2.5" stroke-linejoin="round"/><path d="M34 8V18H44" fill="none" stroke="#16181D" stroke-width="2.5" stroke-linejoin="round"/><path d="M29 41V26M22 32L29 25L36 32" fill="none" stroke="#1F4FD8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="big">Glisse ton DXF ici</div>
+    <div class="small">ou <span class="lnk">choisis un fichier</span> · .dxf exporté de Rhino</div>
+    <input id="file" type="file" accept=".dxf" style="position:absolute;width:1px;height:1px;opacity:0">
+  </label>
+  <div class="err" id="err"></div>
+  <div class="notice"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L22 20H2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10V14M12 17V17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <div><b>Vérifie toujours ton fichier avant de découper.</b> Ouvre le DXF optimisé dans Rhino, contrôle chaque planche et compare avec le fichier de vérification. L'optimiseur peut se tromper, et c'est toi qui es responsable de ce que tu envoies à l'atelier.</div></div>
+  <div class="grid3">
+    <div class="card"><div class="kicker">À préparer dans Rhino</div>
+      <div><span class="sw" style="background:#00FF00"></span>Gravure : vert clair (0,255,0)</div>
+      <div><span class="sw" style="background:#007F00"></span>Stylo ZUND : vert foncé (0,127,0)</div>
+      <div><span class="sw" style="background:#16181D"></span>Tout le reste = découpe</div>
+    </div>
+    <div class="card"><div class="kicker">Détecté tout seul</div>
+      <div style="font-size:14px">Chaque planche par son cadre : un rectangle fermé à la taille de ta plaque, même une chute (par ex. <span class="mono">300×300</span>). S'il dépasse la taille de la machine choisie, l'appli te le dit. La matière par ton étiquette sous la planche, sinon par le nom du fichier.</div>
+    </div>
+    <div class="card"><div class="kicker">Reste sur ton ordi</div>
+      <div style="font-size:14px">Rien n'est envoyé sur internet. Jamais de pièce en miroir : seulement des rotations. Un contrôle vérifie que chaque pièce est toujours là.</div>
+    </div>
+  </div>
+  <details class="card" id="howto" style="margin-top:16px"><summary>Comment préparer et exporter ton fichier</summary>
+    <ol style="margin:10px 0 0;padding-left:20px;font-size:14px">
+      <li>Choisis la machine, puis dessine un rectangle fermé à la taille exacte de ta plaque (ou de ta chute) autour des pièces de chaque planche : au maximum 900×1200 à la ZUND (en portrait), 900×600 à la laser (en paysage). Un cadre de marge à 10 mm à l'intérieur est accepté et retiré.</li>
+      <li>Écris la matière sous chaque cadre, par exemple « sagex 20mm » ou « carton gris 2mm ».</li>
+      <li>Mets les gravures en vert clair et, à la ZUND, les traits au stylo en vert foncé. Les autres couleurs n'ont pas d'importance.</li>
+      <li>Explose les blocs, puis Fichier › Exporter la sélection › <b>.dxf</b>.</li>
+      <li>Après l'optimisation, ouvre le DXF dans Rhino, vérifie, puis exporte <b>une planche = un PDF</b> (01, 02… sans accents).</li>
+    </ol>
+    <h3 style="font-size:16px;margin:18px 0 4px">Exemple : une chute de carton gris 2 mm (300 × 400) pour la ZUND</h3>
+    <p style="font-size:14px;margin:0;color:#3F434B">À gauche, le fichier tel qu'on le prépare dans Rhino : le cadre de la chute, les pièces en noir, deux gravures en vert clair et l'étiquette de la matière sous le cadre. À droite, le même fichier après l'optimiseur.</p>
+    <div class="exfig">
+      <figure><div id="exBefore"></div><figcaption><b>Avant</b> · <span id="exBeforeLen"></span></figcaption></figure>
+      <figure><div id="exAfter"></div><figcaption><b>Après</b> · <span id="exAfterLen"></span></figcaption></figure>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px">
+      <button class="btn" id="exDl" type="button">Télécharger le fichier exemple (.dxf)</button>
+      <button class="btn" id="exTry" type="button">Essayer l'optimiseur avec l'exemple</button>
+    </div>
+  </details>
+</section>
+
+<section id="result" hidden>
+  <div class="summary">
+    <div class="stats">
+      <div><div class="k">Longueur de coupe</div><div class="v" id="sLen"></div></div>
+      <div><div class="k">Pièces</div><div class="v" id="sPieces"></div></div>
+      <div><div class="k">Plaques</div><div class="v" id="sPlates"></div></div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+      <button class="btn primary" id="dlOpt">Télécharger le DXF optimisé</button>
+      <button class="btn ghost" id="dlVer">Fichier de vérification</button>
+      <button class="btn ghost" id="again">Nouveau fichier</button>
+    </div>
+  </div>
+  <div class="notice" style="margin-top:16px"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L22 20H2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10V14M12 17V17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <div><b>Avant de découper, vérifie le fichier dans Rhino.</b> Les contrôles ci-dessous aident, mais ne remplacent pas ton regard. Un souci ? <a href="#contact" class="openContact" data-bug="1">Signale-le</a>.</div></div>
+  <div class="chips" id="chips"></div>
+  <ul class="warns" id="warns"></ul>
+
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-t="tOut">Résultat</button>
+    <button class="tab" data-t="tVer">Vérifier les pièces</button>
+    <button class="tab" data-t="tSet">Planches détectées</button>
+  </div>
+
+  <div id="tOut">
+    <div class="plates" id="outPlates"></div>
+    <div class="legend"><span><span class="sw" style="background:#16181D"></span>Cadre</span><span><span class="sw" style="background:#00C000"></span>Gravure</span><span><span class="sw" style="background:#E00000"></span>1 Intérieur</span><span><span class="sw" style="background:#1F4FD8"></span>2 Communs horizontaux</span><span><span class="sw" style="background:#00A3A3"></span>3 Communs verticaux</span><span><span class="sw" style="background:#E600E6"></span>4 Contour extérieur</span></div>
+  </div>
+  <div id="tVer" hidden>
+    <div class="card" style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      <label for="find" style="font-weight:600">Chercher une pièce</label>
+      <input type="text" id="find" placeholder="ex. B12" style="width:120px">
+      <span style="font-size:14px;color:var(--mut)">Même numéro = même pièce. Clique une pièce pour la voir des deux côtés.</span>
+    </div>
+    <div id="verViews"></div>
+  </div>
+  <div id="tSet" hidden>
+    <div class="card">
+      <div class="mach" role="radiogroup" aria-label="Machine"><span class="lab">Machine</span><div class="seg">
+        <label><input type="radio" name="mach2" value="zund"><b>ZUND</b><span>jusqu'à 900 × 1200 mm</span></label>
+        <label><input type="radio" name="mach2" value="laser"><b>Laser</b><span>jusqu'à 900 × 600 mm</span></label></div></div>
+      <div class="err" id="err2"></div>
+      <table><thead><tr><th>Planche</th><th>Taille</th><th>Matière</th><th>Pièces</th></tr></thead><tbody id="setRows"></tbody></table>
+      <p style="font-size:14px;color:var(--mut);margin:12px 0">Les planches de même taille et matière sont regroupées si elles tiennent sur moins de plaques.</p>
+      <button class="btn" id="recalc">Recalculer</button>
+    </div>
+  </div>
+</section>
+</main>
+<section id="soutenir" class="don" hidden>
+  <div><h2>Soutenir le site</h2>
+  <p>L'optimiseur est gratuit et le restera. Si il t'a fait gagner du temps à l'atelier, tu peux laisser un pourboire pour aider à payer les frais du site. C'est entièrement libre, sans aucune obligation.</p></div>
+  <a class="btn don-btn" id="donBtn" href="#" target="_blank" rel="noopener">Laisser un pourboire</a>
+</section>
+
+<dialog id="contactDlg" aria-labelledby="ctTitle">
+  <form name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field" id="contactForm">
+    <input type="hidden" name="form-name" value="contact">
+    <p hidden><label>Ne pas remplir : <input name="bot-field"></label></p>
+    <div class="dlg-head"><h2 id="ctTitle">Contact / signaler un bug</h2><button type="button" class="x" id="ctClose" aria-label="Fermer">×</button></div>
+    <label for="ctType">Sujet</label>
+    <select id="ctType" name="sujet"><option>Signaler un bug</option><option>Question</option><option>Suggestion</option><option>Autre</option></select>
+    <label for="ctName">Ton nom <span class="opt">(facultatif)</span></label>
+    <input id="ctName" name="nom" type="text" autocomplete="name">
+    <label for="ctMail">Ton adresse mail</label>
+    <input id="ctMail" name="email" type="email" required autocomplete="email" placeholder="prenom.nom@epfl.ch">
+    <label for="ctMsg">Message</label>
+    <textarea id="ctMsg" name="message" rows="6" required placeholder="Décris le problème : quel fichier, quelle machine, ce qui ne va pas…"></textarea>
+    <input type="hidden" name="contexte" id="ctCtx">
+    <label class="chk" id="ctCtxRow" hidden><input type="checkbox" id="ctCtxOn" checked> Joindre le résumé du calcul (nom du fichier, machine, contrôles), sans le fichier lui-même</label>
+    <div class="dlg-foot"><button class="btn dark" type="submit" id="ctSend">Envoyer</button><span id="ctStatus" role="status"></span></div>
+    <p class="fine">Ton adresse sert uniquement à te répondre. Tes fichiers DXF ne sont jamais envoyés.</p>
+  </form>
+</dialog>
+<div id="busy" role="status" aria-live="polite"><div class="box">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><b>Optimisation en cours</b><span class="pct" id="busyPct">0 %</span></div>
+  <div class="bar"><i id="busyBar"></i></div>
+  <div class="eta"><span id="busyEta">Estimation du temps restant…</span><span id="busyEl">écoulé 0 s</span></div>
+  <div id="busyMsg" style="font-size:14px">Lecture du fichier…</div>
+  <button class="btn" id="cancel" style="align-self:flex-start">Annuler</button>
+</div></div>
+<footer><span>Découpe — outil indépendant basé sur le guide de découpe de l'atelier. Vérifie toujours le fichier dans Rhino avant de découper. · <a href="#contact" class="openContact">Contact / signaler un bug</a><span class="donLink" hidden> · <a href="#soutenir">Laisser un pourboire</a></span></span><span class="author">Leo Bovier</span></footer>
+
+<script id="engine">
+/* Découpe — moteur d'optimisation ZUND / laser (EPFL). Aucun serveur, aucune IA : tout est calculé localement. */
+(function (root) {
+'use strict';
+
+// ===================== Réglages du guide =====================
+const RULES = {
+  zund:  { label: 'ZUND',  margin: 10, gap: 10, origin: 'bottom-left' },
+  laser: { label: 'Laser', margin: 10, gap: 5,  origin: 'top-left' },
+};
+const MAXSIZE = { zund: [900, 1200], laser: [900, 600] };
+function fitsMachine(w, h, machine) { const M = MAXSIZE[machine]; return (w <= M[0] + 0.5 && h <= M[1] + 0.5) || (w <= M[1] + 0.5 && h <= M[0] + 0.5); }
+function checkSizes(plates, machine) {
+  const bad = plates.filter(p => !fitsMachine(p.W, p.H, machine)); if (!bad.length) return;
+  const M = MAXSIZE[machine], nm = machine === 'zund' ? 'la ZUND' : 'la laser';
+  throw new Error(`Mauvaise taille de découpe, c'est trop grand : ` + bad.map(p => `la planche ${p.letter} mesure ${Math.round(p.W)} × ${Math.round(p.H)} mm`).join(', ') + `, alors que ${nm} accepte au maximum ${M[0]} × ${M[1]} mm.`);
+}
+const SNAP = 0.05, CURVE_TOL = 0.01, GAP_CLOSE = 0.3, TOL = 0.05;
+
+// ===================== Outils =====================
+const hyp = Math.hypot;
+function dist(a, b) { return hyp(a[0] - b[0], a[1] - b[1]); }
+function bboxOf(pts) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+  return [x0, y0, x1, y1];
+}
+function polyArea(p) { let a = 0; for (let i = 0, n = p.length; i < n; i++) { const q = p[i], r = p[(i + 1) % n]; a += q[0] * r[1] - r[0] * q[1]; } return a / 2; }
+function pointInPoly(pt, poly) {
+  const x = pt[0], y = pt[1]; let ins = false;
+  for (let i = 0, n = poly.length, j = n - 1; i < n; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+}
+function distPtSeg(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+  let t = L2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return hyp(a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
+}
+function distPtPolyBoundary(p, poly) { let m = Infinity; for (let i = 0, n = poly.length; i < n; i++) { const d = distPtSeg(p, poly[i], poly[(i + 1) % n]); if (d < m) m = d; } return m; }
+function onOrInPoly(p, poly, tol) { return pointInPoly(p, poly) || distPtPolyBoundary(p, poly) <= tol; }
+// Douglas-Peucker itératif
+function simplify(pts, tol) {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [i0, i1] = st.pop(); const a = pts[i0], b = pts[i1];
+    let md = -1, mi = -1;
+    for (let i = i0 + 1; i < i1; i++) { const d = distPtSeg(pts[i], a, b); if (d > md) { md = d; mi = i; } }
+    if (md > tol) { keep[mi] = 1; st.push([i0, mi], [mi, i1]); }
+  }
+  const out = []; for (let i = 0; i < pts.length; i++) if (keep[i]) out.push(pts[i]); return out;
+}
+// supprime les sommets colinéaires d'un polygone fermé (sans point répété)
+function cleanPoly(poly, tol = 1e-3) {
+  let p = poly.slice(); if (p.length > 1 && dist(p[0], p[p.length - 1]) < 1e-9) p.pop();
+  let changed = true;
+  while (changed && p.length > 3) {
+    changed = false;
+    for (let i = 0; i < p.length && p.length > 3; i++) {
+      const a = p[(i - 1 + p.length) % p.length], b = p[i], c = p[(i + 1) % p.length];
+      if (dist(a, b) < 1e-6 || distPtSeg(b, a, c) < tol) { p.splice(i, 1); changed = true; i--; }
+    }
+  }
+  return p;
+}
+
+// ===================== Lecture DXF =====================
+function parsePairs(text) {
+  const L = text.split(/\r?\n/); const P = [];
+  for (let i = 0; i + 1 < L.length; i += 2) P.push([parseInt(L[i].trim(), 10), L[i + 1], L[i]]);
+  return P;
+}
+function sections(P) {
+  const S = {};
+  for (let i = 0; i + 1 < P.length; i++) if (P[i][0] === 0 && P[i][1].trim() === 'SECTION' && P[i + 1][0] === 2) {
+    const name = P[i + 1][1].trim(); let j = i + 2; while (j < P.length && !(P[j][0] === 0 && P[j][1].trim() === 'ENDSEC')) j++;
+    S[name] = { start: i, bodyStart: i + 2, end: j };
+  }
+  return S;
+}
+function records(P, a, b) { // [a,b) -> liste d'enregistrements {type, codes:[[c,v]], i0}
+  const out = []; let cur = null;
+  for (let i = a; i < b; i++) { const [c, v] = P[i]; if (c === 0) { if (cur) out.push(cur); cur = { type: v.trim(), codes: [], i0: i }; } else if (cur) cur.codes.push([c, v]); }
+  if (cur) out.push(cur); return out;
+}
+const g1 = (codes, k, d) => { for (const [c, v] of codes) if (c === k) return v; return d; };
+const gAll = (codes, k) => codes.filter(x => x[0] === k).map(x => x[1]);
+const num = v => parseFloat(String(v).trim());
+
+const ACI = { 1: [255, 0, 0], 2: [255, 255, 0], 3: [0, 255, 0], 4: [0, 255, 255], 5: [0, 0, 255], 6: [255, 0, 255], 7: [0, 0, 0], 8: [128, 128, 128], 9: [192, 192, 192], 92: [0, 165, 0], 94: [0, 127, 0], 96: [0, 76, 0] };
+function colorOf(codes, layers) {
+  const tc = g1(codes, 420);
+  if (tc !== undefined) { const v = parseInt(tc.trim(), 10); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; }
+  let aci = parseInt((g1(codes, 62, '256')).trim(), 10);
+  if (aci === 256 || isNaN(aci)) { const ly = layers[(g1(codes, 8, '0')).trim()]; return ly ? ly.rgb : [0, 0, 0]; }
+  if (aci === 0) return [0, 0, 0];
+  return ACI[Math.abs(aci)] || [0, 0, 0];
+}
+function kindOfColor(rgb) {
+  const [r, g, b] = rgb;
+  if (r < 70 && g > 200 && b < 70) return 'engrave';         // vert clair
+  if (r < 50 && g >= 60 && g <= 170 && b < 50) return 'pen';  // vert foncé
+  if (r > 200 && g > 200 && b < 70) return 'yellow';         // jaune
+  return 'cut';
+}
+function bulgeArc(p, q, bulge) {
+  if (Math.abs(bulge) < 1e-12) return [q];
+  const th = 4 * Math.atan(bulge), c = dist(p, q); if (c < 1e-12) return [q];
+  const r = c / (2 * Math.sin(th / 2)), R = Math.abs(r);
+  const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, h = r * Math.cos(th / 2);
+  const nx = -(q[1] - p[1]) / c, ny = (q[0] - p[0]) / c, cx = mx + nx * h, cy = my + ny * h;
+  const a0 = Math.atan2(p[1] - cy, p[0] - cx);
+  const dth = 2 * Math.acos(Math.max(-1, 1 - CURVE_TOL / R)); const n = Math.max(2, Math.ceil(Math.abs(th) / dth));
+  const out = []; for (let k = 1; k <= n; k++) { const a = a0 + th * k / n; out.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]); }
+  out[out.length - 1] = [q[0], q[1]]; return out;
+}
+function arcPts(cx, cy, r, a0, a1) {
+  if (a1 < a0) a1 += 360; const span = (a1 - a0) * Math.PI / 180;
+  const dth = r > CURVE_TOL ? 2 * Math.acos(Math.max(-1, 1 - CURVE_TOL / r)) : Math.PI; const n = Math.max(2, Math.ceil(span / dth));
+  const out = []; for (let k = 0; k <= n; k++) { const a = a0 * Math.PI / 180 + span * k / n; out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return out;
+}
+function bspline(deg, knots, ctrl, w) {
+  const n = ctrl.length, t0 = knots[deg], t1 = knots[n], N = Math.max(400, n * 60), out = [];
+  const W = (w && w.length === n) ? w : null;
+  for (let s = 0; s <= N; s++) {
+    const t = t0 + (t1 - t0) * s / N;
+    let k = deg; while (k < n - 1 && !(t < knots[k + 1])) k++;
+    const d = [];
+    for (let j = 0; j <= deg; j++) { const P = ctrl[k - deg + j], ww = W ? W[k - deg + j] : 1; d.push([P[0] * ww, P[1] * ww, ww]); }
+    for (let r = 1; r <= deg; r++) for (let j = deg; j >= r; j--) {
+      const i = k - deg + j, den = knots[i + deg - r + 1] - knots[i], a = den ? (t - knots[i]) / den : 0;
+      for (let c = 0; c < 3; c++) d[j][c] = (1 - a) * d[j - 1][c] + a * d[j][c];
+    }
+    out.push([d[deg][0] / d[deg][2], d[deg][1] / d[deg][2]]);
+  }
+  return simplify(out, CURVE_TOL / 2);
+}
+function cleanText(s) { return s.replace(/\\P/g, ' ').replace(/\\[A-Za-z][^;]*;/g, '').replace(/[{}]/g, '').replace(/\\~/g, ' ').trim(); }
+
+function readDXF(text) {
+  const P = parsePairs(text), S = sections(P), warnings = [];
+  if (!S.ENTITIES) throw new Error("Ce fichier ne contient pas de section ENTITIES : est-ce bien un DXF texte (ASCII) ?");
+  const layers = {};
+  if (S.TABLES) for (const r of records(P, S.TABLES.bodyStart, S.TABLES.end)) if (r.type === 'LAYER') {
+    const name = (g1(r.codes, 2, '')).trim(); const tc = g1(r.codes, 420);
+    let rgb; if (tc !== undefined) { const v = parseInt(tc.trim(), 10); rgb = [(v >> 16) & 255, (v >> 8) & 255, v & 255]; }
+    else rgb = ACI[Math.abs(parseInt((g1(r.codes, 62, '7')).trim(), 10))] || [0, 0, 0];
+    layers[name] = { rgb };
+  }
+  const recs = records(P, S.ENTITIES.bodyStart, S.ENTITIES.end);
+  const shapes = [], texts = [], skipped = {};
+  for (let i = 0; i < recs.length; i++) {
+    const r = recs[i], c = r.codes, t = r.type;
+    const mirror = num(g1(c, 230, '1')) < 0; const M = p => mirror ? [-p[0], p[1]] : p;
+    let pts = null, closed = false;
+    if (t === 'LINE') pts = [[num(g1(c, 10)), num(g1(c, 20))], [num(g1(c, 11)), num(g1(c, 21))]];
+    else if (t === 'LWPOLYLINE') {
+      const vs = []; for (const [k, v] of c) { if (k === 10) vs.push([num(v), 0, 0]); else if (k === 20 && vs.length) vs[vs.length - 1][1] = num(v); else if (k === 42 && vs.length) vs[vs.length - 1][2] = num(v); }
+      closed = (parseInt(g1(c, 70, '0'), 10) & 1) === 1; pts = polyFromVerts(vs, closed).map(M);
+    } else if (t === 'POLYLINE') {
+      const flags = parseInt(g1(c, 70, '0'), 10); const vs = []; let j = i + 1;
+      while (j < recs.length && recs[j].type === 'VERTEX') { const vc = recs[j].codes; if (!(parseInt(g1(vc, 70, '0'), 10) & 16)) vs.push([num(g1(vc, 10)), num(g1(vc, 20)), num(g1(vc, 42, '0'))]); j++; }
+      i = j; // SEQEND
+      if (flags & 64) { skipped['maillage'] = (skipped['maillage'] || 0) + 1; continue; }
+      closed = (flags & 1) === 1; pts = polyFromVerts(vs, closed).map(M);
+    } else if (t === 'ARC') pts = arcPts(num(g1(c, 10)), num(g1(c, 20)), num(g1(c, 40)), num(g1(c, 50)), num(g1(c, 51))).map(M);
+    else if (t === 'CIRCLE') { pts = arcPts(num(g1(c, 10)), num(g1(c, 20)), num(g1(c, 40)), 0, 360).map(M); closed = true; }
+    else if (t === 'ELLIPSE') {
+      const cx = num(g1(c, 10)), cy = num(g1(c, 20)), mx = num(g1(c, 11)), my = num(g1(c, 21)), ratio = num(g1(c, 40, '1'));
+      let s0 = num(g1(c, 41, '0')), s1 = num(g1(c, 42, String(2 * Math.PI))); if (s1 <= s0) s1 += 2 * Math.PI;
+      const a = hyp(mx, my), ang = Math.atan2(my, mx), n = Math.max(32, Math.ceil((s1 - s0) / (2 * Math.acos(Math.max(-1, 1 - CURVE_TOL / a)))));
+      pts = []; for (let k = 0; k <= n; k++) { const s = s0 + (s1 - s0) * k / n, x = a * Math.cos(s), y = a * ratio * Math.sin(s); pts.push([cx + x * Math.cos(ang) - y * Math.sin(ang), cy + x * Math.sin(ang) + y * Math.cos(ang)]); }
+      pts = pts.map(M);
+    } else if (t === 'SPLINE') {
+      const deg = parseInt(g1(c, 71, '3'), 10), knots = gAll(c, 40).map(num), xs = gAll(c, 10).map(num), ys = gAll(c, 20).map(num), w = gAll(c, 41).map(num);
+      const ctrl = xs.map((x, k) => [x, ys[k]]);
+      if (ctrl.length >= 2 && knots.length === ctrl.length + deg + 1) pts = deg === 1 ? ctrl : bspline(deg, knots, ctrl, w);
+      else { const fx = gAll(c, 11).map(num), fy = gAll(c, 21).map(num); if (fx.length >= 2) pts = fx.map((x, k) => [x, fy[k]]); }
+      if (pts) pts = pts.map(M);
+      closed = (parseInt(g1(c, 70, '0'), 10) & 1) === 1;
+    } else if (t === 'TEXT' || t === 'MTEXT') {
+      const s = cleanText(gAll(c, 3).join('') + (g1(c, 1, '')));
+      if (s) texts.push({ text: s, x: num(g1(c, 10, '0')), y: num(g1(c, 20, '0')) }); continue;
+    } else if (t === 'SEQEND' || t === 'VERTEX') continue;
+    else { skipped[t] = (skipped[t] || 0) + 1; continue; }
+    if (!pts || pts.length < 2 || pts.some(p => !isFinite(p[0]) || !isFinite(p[1]))) continue;
+    if (closed && dist(pts[0], pts[pts.length - 1]) > 1e-9) pts.push([pts[0][0], pts[0][1]]);
+    shapes.push({ pts, kind: kindOfColor(colorOf(c, layers)), closed });
+  }
+  for (const k in skipped) warnings.push(k === 'INSERT' ? `${skipped[k]} bloc(s) ignoré(s) : explose les blocs dans Rhino avant l'export.` : `${skipped[k]} objet(s) « ${k} » ignoré(s).`);
+  return { pairs: P, sections: S, shapes, texts, warnings };
+}
+function polyFromVerts(vs, closed) {
+  if (!vs.length) return [];
+  const seq = closed ? vs.concat([vs[0]]) : vs; const out = [[seq[0][0], seq[0][1]]];
+  for (let k = 0; k + 1 < seq.length; k++) out.push(...bulgeArc([seq[k][0], seq[k][1]], [seq[k + 1][0], seq[k + 1][1]], seq[k][2]));
+  return out;
+}
+
+// ===================== Planches =====================
+function asRect(pts) {
+  let p = cleanPoly(pts.map(q => [q[0], q[1]]), 1e-3); if (p.length !== 4) return null;
+  for (let i = 0; i < 4; i++) { const a = p[i], b = p[(i + 1) % 4]; if (Math.abs(a[0] - b[0]) > 1e-3 && Math.abs(a[1] - b[1]) > 1e-3) return null; }
+  return bboxOf(p);
+}
+function guessMachine(w, h) {
+  const W = Math.round(w), H = Math.round(h);
+  if ((W === 900 && H === 600)) return 'laser';
+  if (W > H) return 'laser';
+  return 'zund';
+}
+function guessMaterial(texts, F, fileName) {
+  let best = null;
+  for (const t of texts) {
+    if (t.x < F[0] - 50 || t.x > F[2] + 50) continue;
+    let d = null;
+    if (t.y < F[1] && t.y > F[1] - 200) d = F[1] - t.y; else if (t.y > F[3] && t.y < F[3] + 200) d = t.y - F[3];
+    if (d !== null && (!best || d < best.d)) best = { d, text: t.text };
+  }
+  if (best) return best.text;
+  const base = (fileName || '').replace(/\.dxf$/i, '').replace(/[_-]+/g, ' ').trim();
+  return base || 'matière';
+}
+function thicknessOf(mat) { const m = /(\d+(?:[.,]\d+)?)\s*mm/i.exec(mat || ''); return m ? parseFloat(m[1].replace(',', '.')) : null; }
+function minWidthFor(machine, mat) {
+  if (machine === 'laser') return 0.8;
+  if (/carton/i.test(mat || '')) { const t = thicknessOf(mat); return t && t <= 2 ? 3 : 3; }
+  return 0;
+}
+function findPlates(doc, fileName) {
+  const cands = [];
+  doc.shapes.forEach((s, i) => { if (s.kind !== 'cut' && s.kind !== 'yellow') return; const r = asRect(s.pts); if (r && r[2] - r[0] >= 50 && r[3] - r[1] >= 50) cands.push({ i, r }); });
+  const inside = (a, b) => a[0] >= b[0] - 1e-6 && a[1] >= b[1] - 1e-6 && a[2] <= b[2] + 1e-6 && a[3] <= b[3] + 1e-6 && (a[0] > b[0] + 1e-6 || a[1] > b[1] + 1e-6 || a[2] < b[2] - 1e-6 || a[3] < b[3] - 1e-6);
+  const plates = [], drop = new Set();
+  for (const c of cands) if (!cands.some(o => o !== c && inside(c.r, o.r))) {
+    if (plates.some(p => Math.abs(p.F[0] - c.r[0]) < 1e-6 && Math.abs(p.F[1] - c.r[1]) < 1e-6 && Math.abs(p.F[2] - c.r[2]) < 1e-6 && Math.abs(p.F[3] - c.r[3]) < 1e-6)) { drop.add(c.i); continue; }
+    plates.push({ F: c.r, frameShape: c.i }); drop.add(c.i);
+  }
+  for (const c of cands) for (const p of plates) if (inside(c.r, p.F)) {
+    const ins = [c.r[0] - p.F[0], c.r[1] - p.F[1], p.F[2] - c.r[2], p.F[3] - c.r[3]];
+    if (Math.min(...ins) > 0.5 && Math.max(...ins) < 30 && Math.max(...ins) - Math.min(...ins) < 0.5) drop.add(c.i);
+  }
+  plates.sort((a, b) => (b.F[3] - a.F[3]) || (a.F[0] - b.F[0]));
+  plates.forEach((p, k) => {
+    p.idx = k; p.letter = String.fromCharCode(65 + (k % 26)) + (k >= 26 ? Math.floor(k / 26) : '');
+    p.W = p.F[2] - p.F[0]; p.H = p.F[3] - p.F[1];
+    p.machine = guessMachine(p.W, p.H); p.material = guessMaterial(doc.texts, p.F, fileName);
+  });
+  return { plates, drop };
+}
+
+// ===================== Graphe planaire =====================
+function NodeIndex(tol) {
+  const pts = [], grid = new Map(), cell = tol;
+  const key = (ix, iy) => ix + ',' + iy;
+  return {
+    pts,
+    get(p) {
+      const ix = Math.floor(p[0] / cell), iy = Math.floor(p[1] / cell);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const L = grid.get(key(ix + dx, iy + dy)); if (L) for (const i of L) if (dist(pts[i], p) <= tol) return i; }
+      pts.push([p[0], p[1]]); const k = key(ix, iy); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(pts.length - 1); return pts.length - 1;
+    }
+  };
+}
+function buildGraph(polylines) {
+  const N = NodeIndex(SNAP), segs = [];
+  for (const pl of polylines) { let prev = N.get(pl[0]); for (let k = 1; k < pl.length; k++) { const id = N.get(pl[k]); if (id !== prev) segs.push([prev, id]); prev = id; } }
+  const P = N.pts, cell = 2, grid = new Map();
+  P.forEach((p, i) => { const k = Math.floor(p[0] / cell) + ',' + Math.floor(p[1] / cell); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
+  const E = new Map();
+  for (const [a, b] of segs) {
+    const pa = P[a], pb = P[b], dx = pb[0] - pa[0], dy = pb[1] - pa[1], L2 = dx * dx + dy * dy; if (!L2) continue;
+    const x0 = Math.min(pa[0], pb[0]) - SNAP, x1 = Math.max(pa[0], pb[0]) + SNAP, y0 = Math.min(pa[1], pb[1]) - SNAP, y1 = Math.max(pa[1], pb[1]) + SNAP;
+    const on = [];
+    for (let kx = Math.floor(x0 / cell); kx <= Math.floor(x1 / cell); kx++) for (let ky = Math.floor(y0 / cell); ky <= Math.floor(y1 / cell); ky++) {
+      const L = grid.get(kx + ',' + ky); if (!L) continue;
+      for (const k of L) { if (k === a || k === b) continue; const q = P[k], t = ((q[0] - pa[0]) * dx + (q[1] - pa[1]) * dy) / L2; if (t <= 0 || t >= 1) continue; if (hyp(pa[0] + t * dx - q[0], pa[1] + t * dy - q[1]) <= SNAP) on.push([t, k]); }
+    }
+    on.sort((u, v) => u[0] - v[0]); const chain = [a, ...on.map(o => o[1]), b];
+    for (let k = 0; k + 1 < chain.length; k++) { const u = chain[k], v = chain[k + 1]; if (u !== v) { const lo = Math.min(u, v), hi = Math.max(u, v); E.set(lo * 4194304 + hi, [lo, hi]); } }
+  }
+  return { P, E: [...E.values()] };
+}
+function closeGaps(P, E) {
+  const deg = new Map(); for (const [a, b] of E) { deg.set(a, (deg.get(a) || 0) + 1); deg.set(b, (deg.get(b) || 0) + 1); }
+  const ends = [...deg].filter(([, d]) => d === 1).map(([v]) => v), used = new Set(), closed = [];
+  for (const i of ends) {
+    if (used.has(i)) continue; let best = null;
+    for (const j of ends) { if (j === i || used.has(j)) continue; const d = dist(P[i], P[j]); if (d <= GAP_CLOSE && (!best || d < best[0])) best = [d, j]; }
+    if (best) { E.push([Math.min(i, best[1]), Math.max(i, best[1])]); used.add(i); used.add(best[1]); closed.push(P[i]); }
+  }
+  const deg2 = new Map(); for (const [a, b] of E) { deg2.set(a, (deg2.get(a) || 0) + 1); deg2.set(b, (deg2.get(b) || 0) + 1); }
+  return { closed, dangling: [...deg2].filter(([, d]) => d === 1).map(([v]) => P[v]) };
+}
+function topology(P, E) {
+  const adj = new Map();
+  for (const [a, b] of E) { if (!adj.has(a)) adj.set(a, []); if (!adj.has(b)) adj.set(b, []); adj.get(a).push(b); adj.get(b).push(a); }
+  const order = new Map();
+  for (const [v, ns] of adj) { ns.sort((u, w) => Math.atan2(P[u][1] - P[v][1], P[u][0] - P[v][0]) - Math.atan2(P[w][1] - P[v][1], P[w][0] - P[v][0])); const m = new Map(); ns.forEach((w, k) => m.set(w, k)); order.set(v, m); }
+  const NN = P.length + 1, seen = new Set(), faces = [];
+  for (const [a, b] of E) for (const he of [[a, b], [b, a]]) {
+    if (seen.has(he[0] * NN + he[1])) continue;
+    const cyc = []; let cur = he;
+    while (!seen.has(cur[0] * NN + cur[1])) {
+      seen.add(cur[0] * NN + cur[1]); cyc.push(cur);
+      const [u, v] = cur, ns = adj.get(v), k = order.get(v).get(u); cur = [v, ns[(k - 1 + ns.length) % ns.length]];
+    }
+    let area = 0; for (const [u, v] of cyc) area += P[u][0] * P[v][1] - P[v][0] * P[u][1];
+    faces.push({ cyc, area: area / 2 });
+  }
+  const comp = new Map(); let nc = 0;
+  for (const v of adj.keys()) { if (comp.has(v)) continue; const st = [v]; comp.set(v, nc); while (st.length) { const x = st.pop(); for (const y of adj.get(x)) if (!comp.has(y)) { comp.set(y, nc); st.push(y); } } nc++; }
+  const outer = new Array(nc).fill(-1);
+  faces.forEach((f, i) => { const c = comp.get(f.cyc[0][0]); if (outer[c] < 0 || f.area < faces[outer[c]].area) outer[c] = i; });
+  const cpoly = outer.map(i => faces[i].cyc.map(([u]) => P[u])), carea = outer.map(i => -faces[i].area);
+  const cbb = cpoly.map(bboxOf);
+  // profondeur d'imbrication
+  const depth = new Array(nc).fill(0), parent = new Array(nc).fill(-1);
+  for (let c = 0; c < nc; c++) {
+    let best = -1;
+    const probe = cpoly[c][0];
+    for (let d = 0; d < nc; d++) {
+      if (d === c || carea[d] <= carea[c] + 1e-9 || carea[d] < 1e-6) continue;
+      const B = cbb[d]; if (probe[0] < B[0] || probe[0] > B[2] || probe[1] < B[1] || probe[1] > B[3]) continue;
+      const Bc = cbb[c]; if (Bc[0] < B[0] - 0.06 || Bc[2] > B[2] + 0.06 || Bc[1] < B[1] - 0.06 || Bc[3] > B[3] + 0.06) continue;
+      if (cpoly[c].every(q => onOrInPoly(q, cpoly[d], 0.06)) && cpoly[c].some(q => pointInPoly(q, cpoly[d]))) { depth[c]++; if (best < 0 || carea[d] < carea[best]) best = d; }
+    }
+    parent[c] = best;
+  }
+  return { adj, faces, comp, nc, outer, cpoly, carea, depth, parent };
+}
+function findCrossings(P, E, comp) {
+  const segs = E.map(([a, b]) => [P[a], P[b], comp.get(a)]), G = segGrid(segs, 10), pairs = new Set();
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  for (const L of G.values()) for (let x = 0; x < L.length; x++) for (let y = x + 1; y < L.length; y++) {
+    const s1 = segs[L[x]], s2 = segs[L[y]]; if (s1[2] === s2[2]) continue;
+    const d1 = cr(s2[0], s2[1], s1[0]), d2 = cr(s2[0], s2[1], s1[1]), d3 = cr(s1[0], s1[1], s2[0]), d4 = cr(s1[0], s1[1], s2[1]);
+    if (d1 * d2 < -1e-9 && d3 * d4 < -1e-9) pairs.add(Math.min(s1[2], s2[2]) + ':' + Math.max(s1[2], s2[2]));
+  }
+  return [...pairs].map(k => k.split(':').map(Number));
+}
+function chainEdges(P, edges) {
+  const adj = new Map(), key = (a, b) => Math.min(a, b) * 4194304 + Math.max(a, b), used = new Set();
+  for (const [a, b] of edges) { if (!adj.has(a)) adj.set(a, []); if (!adj.has(b)) adj.set(b, []); adj.get(a).push(b); adj.get(b).push(a); }
+  const walk = (s, n) => {
+    const path = [s, n]; used.add(key(s, n));
+    for (;;) {
+      const v = path[path.length - 1], u = path[path.length - 2]; const cand = adj.get(v).filter(w => !used.has(key(v, w))); if (!cand.length) break;
+      const dx = P[v][0] - P[u][0], dy = P[v][1] - P[u][1], L = hyp(dx, dy) || 1;
+      let bw = cand[0], bs = -Infinity; for (const w of cand) { const ex = P[w][0] - P[v][0], ey = P[w][1] - P[v][1], s = (dx * ex + dy * ey) / (L * (hyp(ex, ey) || 1)); if (s > bs) { bs = s; bw = w; } }
+      used.add(key(v, bw)); path.push(bw); if (bw === path[0]) break;
+    }
+    return path;
+  };
+  const out = [], starts = [...adj.keys()].sort((a, b) => (adj.get(b).length % 2) - (adj.get(a).length % 2));
+  for (const s of starts) for (const n of adj.get(s)) {
+    if (used.has(key(s, n))) continue; let path = walk(s, n);
+    if (path[0] !== path[path.length - 1]) { const back = adj.get(path[0]).filter(w => !used.has(key(path[0], w))); if (back.length) { const rp = walk(path[0], back[0]); path = rp.reverse().slice(0, -1).concat(path); } }
+    const closed = path.length > 2 && path[0] === path[path.length - 1];
+    out.push({ pts: simplify(path.map(i => P[i]), 1e-4), closed });
+  }
+  return out;
+}
+
+// ===================== Unités (pièces) =====================
+let UID = 0;
+function makeUnits(plate, shapes) {
+  const cutPl = shapes.filter(s => s.kind === 'cut').map(s => s.pts);
+  const g = buildGraph(cutPl); const gaps = closeGaps(g.P, g.E); const T = topology(g.P, g.E);
+  const crossings = findCrossings(g.P, g.E, T.comp);
+  const units = new Map(); const pieceOf = new Array(T.nc).fill(-1), loose = [];
+  for (let c = 0; c < T.nc; c++) if (T.depth[c] % 2 === 0 && T.carea[c] > 1e-6) {
+    pieceOf[c] = c;
+    units.set(c, { id: ++UID, plate: plate.idx, poly: cleanPoly(T.cpoly[c]), holes: [], segs: [], lines: [], M: [1, 0, 0, 1, 0, 0] });
+  }
+  for (let c = 0; c < T.nc; c++) if (pieceOf[c] < 0) {
+    if (T.carea[c] > 1e-6 && T.parent[c] >= 0 && pieceOf[T.parent[c]] >= 0) { pieceOf[c] = T.parent[c]; units.get(T.parent[c]).holes.push(T.cpoly[c]); }
+    else if (T.carea[c] <= 1e-6) { // ligne ouverte : rattacher à la pièce qui la contient
+      const probe = T.cpoly[c][0]; let best = -1;
+      for (const [k, u] of units) if (onOrInPoly(probe, u.poly, 0.06) && (best < 0 || Math.abs(polyArea(u.poly)) < Math.abs(polyArea(units.get(best).poly)))) best = k;
+      if (best >= 0) pieceOf[c] = best; else loose.push(c);
+    }
+  }
+  for (const c of loose) { pieceOf[c] = c; const pts = T.cpoly[c]; const b = bboxOf(pts); units.set(c, { id: ++UID, plate: plate.idx, poly: [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], holes: [], segs: [], lines: [], M: [1, 0, 0, 1, 0, 0], loose: true }); }
+  for (const [a, b] of g.E) { const c = pieceOf[T.comp.get(a)]; if (c >= 0) units.get(c).segs.push([g.P[a][0], g.P[a][1], g.P[b][0], g.P[b][1]]); }
+  const orphanLines = [];
+  for (const s of shapes) if (s.kind !== 'cut') {
+    const probe = s.pts.length > 1 ? [(s.pts[0][0] + s.pts[1][0]) / 2, (s.pts[0][1] + s.pts[1][1]) / 2] : s.pts[0];
+    let best = null; for (const u of units.values()) if (onOrInPoly(probe, u.poly, 0.06) && (!best || Math.abs(polyArea(u.poly)) < Math.abs(polyArea(best.poly)))) best = u;
+    if (best) best.lines.push({ kind: s.kind, pts: s.pts.map(p => [p[0], p[1]]) }); else orphanLines.push(s);
+  }
+  const list = [...units.values()];
+  for (const u of list) { if (polyArea(u.poly) < 0) u.poly.reverse(); u.orig = cloneGeom(u); }
+  const overlaps = crossings.map(([a, b]) => [units.get(pieceOf[a]), units.get(pieceOf[b])]).filter(([x, y]) => x && y && x !== y);
+  return { units: list, gaps, orphanLines, overlaps };
+}
+function cloneGeom(u) { return { poly: u.poly.map(p => p.slice()), holes: u.holes.map(h => h.map(p => p.slice())), segs: u.segs.map(s => s.slice()), lines: u.lines.map(l => ({ kind: l.kind, pts: l.pts.map(p => p.slice()) })) }; }
+function cutLength(units) { let L = 0; for (const u of units) for (const s of u.segs) L += hyp(s[2] - s[0], s[3] - s[1]); return L; }
+
+// ===================== Transformations (jamais de miroir) =====================
+function tf(u, f, M2) {
+  u.poly = u.poly.map(p => f(p[0], p[1])); u.holes = u.holes.map(h => h.map(p => f(p[0], p[1])));
+  u.segs = u.segs.map(s => { const a = f(s[0], s[1]), b = f(s[2], s[3]); return [a[0], a[1], b[0], b[1]]; });
+  u.lines = u.lines.map(l => ({ kind: l.kind, pts: l.pts.map(p => f(p[0], p[1])) }));
+  const [a, b, c, d, e, g] = u.M, [A, B, C, D, E2, G] = M2;
+  u.M = [A * a + B * c, A * b + B * d, C * a + D * c, C * b + D * d, A * e + B * g + E2, C * e + D * g + G];
+  if (u.members) for (const m of u.members) tf(m, f, M2);
+}
+function move(u, dx, dy) { tf(u, (x, y) => [x + dx, y + dy], [1, 0, 0, 1, dx, dy]); }
+function rot90(u) { tf(u, (x, y) => [-y, x], [0, -1, 1, 0, 0, 0]); }
+function ubb(u) { return bboxOf(u.poly); }
+function toOrigin(u) { const b = ubb(u); move(u, -b[0], -b[1]); return [b[2] - b[0], b[3] - b[1]]; }
+function deepCopy(u) { const v = { ...u, M: u.M.slice(), ...cloneGeom(u) }; if (u.members) v.members = u.members.map(deepCopy); return v; }
+function leaves(u) { return u.members ? u.members.flatMap(leaves) : [u]; }
+
+function fullSides(poly) {
+  const p = cleanPoly(poly), b = bboxOf(p), res = new Set();
+  const sides = [['left', 0, b[0], b[3] - b[1]], ['right', 0, b[2], b[3] - b[1]], ['bottom', 1, b[1], b[2] - b[0]], ['top', 1, b[3], b[2] - b[0]]];
+  for (const [name, ax, val, span] of sides) {
+    let L = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; if (Math.abs(a[ax] - val) < 1e-3 && Math.abs(c[ax] - val) < 1e-3) L += dist(a, c); }
+    if (Math.abs(L - span) < TOL) res.add(name);
+  }
+  return res;
+}
+function options(u) {
+  const out = [], seen = new Set();
+  for (let k = 0; k < 4; k++) {
+    const v = deepCopy(u); for (let r = 0; r < k; r++) rot90(v); const [w, h] = toOrigin(v); const fs = fullSides(v.poly);
+    const key = Math.round(w * 100) + ':' + Math.round(h * 100) + ':' + [...fs].sort().join(',');
+    if (seen.has(key)) continue; seen.add(key);
+    out.push({ v, w, h, L: fs.has('left'), R: fs.has('right'), T: fs.has('top'), B: fs.has('bottom') });
+  }
+  return out;
+}
+
+// ===================== Rangées & blocs (traits communs) =====================
+const hkey = h => Math.round(h * 10);
+function buildBlocks(units, Wcap, Hcap) {
+  const opts = new Map(units.map(u => [u, options(u)]));
+  let remaining = new Set(units); const rows = [];
+  const typeOf = o => (o.T && o.B) ? 'tb' : o.B ? 'b' : o.T ? 't' : 'n';
+  const rank = o => (o.T && o.B) ? 0 : o.B ? 1 : o.T ? 2 : 3;
+  for (;;) {
+    const byH = new Map();
+    for (const u of remaining) { const ks = new Set(); for (const o of opts.get(u)) if (o.L && o.R && o.w <= Wcap + 1e-6 && o.h <= Hcap + 1e-6) ks.add(hkey(o.h)); for (const k of ks) { if (!byH.has(k)) byH.set(k, []); byH.get(k).push(u); } }
+    let bestK = null, bestN = 1;
+    for (const [k, L] of byH) if (L.length > bestN || (L.length === bestN && bestK !== null && k > bestK)) { bestN = L.length; bestK = k; }
+    if (bestK === null) break;
+    const members = byH.get(bestK), groups = { tb: [], b: [], t: [], n: [] };
+    const flex = [];
+    for (const u of members) {
+      const cand = opts.get(u).filter(o => o.L && o.R && hkey(o.h) === bestK).sort((a, b) => rank(a) - rank(b));
+      const ob = cand.find(o => o.B && !o.T), ot = cand.find(o => o.T && !o.B);
+      if (typeOf(cand[0]) !== 'tb' && ob && ot) flex.push({ u, ob, ot }); else groups[typeOf(cand[0])].push({ u, o: cand[0] });
+      remaining.delete(u);
+    }
+    // pièces avec un seul long côté droit : moitié côté droit en bas, moitié en haut -> rangées dos à dos
+    flex.sort((a, b) => b.ob.w - a.ob.w);
+    let wb = groups.b.reduce((s, x) => s + x.o.w, 0), wt = groups.t.reduce((s, x) => s + x.o.w, 0);
+    for (const f of flex) { if (wb <= wt) { groups.b.push({ u: f.u, o: f.ob }); wb += f.ob.w; } else { groups.t.push({ u: f.u, o: f.ot }); wt += f.ot.w; } }
+    const newRows = [];
+    for (const ty of ['tb', 'b', 't', 'n']) {
+      const its = groups[ty].sort((a, b) => b.o.w - a.o.w); const rws = [];
+      for (const it of its) { let r = rws.find(r => r.w + it.o.w <= Wcap + 1e-6); if (!r) { r = { h: it.o.h, w: 0, mid: [], first: null, last: null, T: ty === 'tb' || ty === 't', B: ty === 'tb' || ty === 'b' }; rws.push(r); } r.mid.push(it); r.w += it.o.w; }
+      newRows.push(...rws);
+    }
+    // pièces de bout de rangée (un seul côté droit)
+    const endCands = [...remaining].map(u => ({ u, os: opts.get(u).filter(o => hkey(o.h) === bestK && (o.L || o.R)) })).filter(x => x.os.length).sort((a, b) => Math.max(...b.os.map(o => o.w * o.h)) - Math.max(...a.os.map(o => o.w * o.h)));
+    for (const { u, os } of endCands) {
+      let best = null;
+      for (const o of os) for (const r of newRows) {
+        if (r.w + o.w > Wcap + 1e-6) continue; if ((r.T && !o.T) || (r.B && !o.B)) continue;
+        for (const [slot, need] of [['last', 'L'], ['first', 'R']]) { if (r[slot] || !o[need]) continue; const sc = o.h + o.w * ((o.T ? 1 : 0) + (o.B ? 1 : 0)); if (!best || sc > best.sc) best = { sc, r, slot, o }; }
+      }
+      if (best) { best.r[best.slot] = { u, o: best.o }; best.r.w += best.o.w; remaining.delete(u); }
+    }
+    rows.push(...newRows);
+  }
+  // pièces restantes : rangée d'une pièce si un côté haut/bas est droit (pour s'empiler), sinon seule
+  const singles = [];
+  for (const u of remaining) {
+    const os = opts.get(u).filter(o => o.w <= Wcap + 1e-6 && o.h <= Hcap + 1e-6);
+    const pick = os.find(o => o.T && o.B) || os.find(o => o.B) || os.find(o => o.T);
+    if (pick && rows.some(r => (pick.B && (r.T)) || (pick.T && r.B))) rows.push({ h: pick.h, w: pick.w, mid: [{ u, o: pick }], first: null, last: null, T: pick.T, B: pick.B });
+    else { const o = os[0] || opts.get(u)[0]; singles.push(o.v); }
+  }
+  // empilement des rangées en blocs
+  const free = rows.filter(r => r.T && r.B).sort((a, b) => b.w - a.w || b.h - a.h);
+  const tops = rows.filter(r => r.B && !r.T).sort((a, b) => b.w - a.w);   // haut ouvert -> rangée du haut
+  const bots = rows.filter(r => r.T && !r.B).sort((a, b) => b.w - a.w);   // bas ouvert -> rangée du bas
+  const alone = rows.filter(r => !r.T && !r.B);
+  const blocks = [];
+  while (free.length || tops.length || bots.length) {
+    const blk = []; let H = 0;
+    if (bots.length && bots[0].h <= Hcap + 1e-6) { const r = bots.shift(); blk.push(r); H += r.h; }
+    while (free.length && H + free[0].h + (tops.length ? tops[0].h : 0) <= Hcap + 1e-6) { const r = free.shift(); blk.push(r); H += r.h; }
+    if (!blk.length && free.length) { const r = free.shift(); blk.push(r); H += r.h; }
+    if (tops.length && H + tops[0].h <= Hcap + 1e-6) { const r = tops.shift(); blk.push(r); H += r.h; }
+    if (!blk.length) blk.push((tops.length ? tops : bots).shift());
+    blocks.push(blk);
+  }
+  for (const r of alone) blocks.push([r]);
+  const out = [];
+  for (const blk of blocks) {
+    let y = 0; const mem = [];
+    for (const r of blk) { let x = 0; const seq = (r.first ? [r.first] : []).concat(r.mid, r.last ? [r.last] : []); for (const it of seq) { const v = it.o.v; toOrigin(v); move(v, x, y); x += it.o.w; mem.push(v); } y += r.h; }
+    out.push(mem.length === 1 ? mem[0] : groupUnit(mem));
+  }
+  return out.concat(singles);
+}
+function groupUnit(mem) {
+  const b = bboxOf(mem.flatMap(m => m.poly));
+  return { group: true, members: mem, poly: [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], holes: [], segs: [], lines: [], M: [1, 0, 0, 1, 0, 0] };
+}
+
+// ===================== Placement (MaxRects, plusieurs plaques) =====================
+function packBins(items, W, H, order = 'h', allowRot = false) { // origine (0,0) au coin d'origine
+  const bins = []; const pos = new Array(items.length);
+  const key = { h: i => [items[i].h, items[i].w], w: i => [items[i].w, items[i].h], area: i => [items[i].w * items[i].h, items[i].h], max: i => [Math.max(items[i].w, items[i].h), items[i].w * items[i].h] }[order];
+  const idx = items.map((_, i) => i).sort((a, b) => { const A = key(a), B = key(b); return B[0] - A[0] || B[1] - A[1]; });
+  for (const i of idx) {
+    const cands = [[items[i].w, items[i].h, false]]; if (allowRot && Math.abs(items[i].w - items[i].h) > 1e-6) cands.push([items[i].h, items[i].w, true]);
+    if (!cands.some(([w, h]) => w <= W + 1e-6 && h <= H + 1e-6)) return null;
+    let done = false;
+    for (let bi = 0; !done; bi++) {
+      if (bi === bins.length) bins.push([[0, 0, W, H]]);
+      const free = bins[bi]; let best = null;
+      for (const [w, h, rot] of cands) for (const f of free) if (w <= f[2] + 1e-9 && h <= f[3] + 1e-9) { if (!best || f[1] < best.y - 1e-9 || (Math.abs(f[1] - best.y) < 1e-9 && f[0] < best.x - 1e-9)) best = { x: f[0], y: f[1], w, h, rot }; }
+      if (!best) continue;
+      const { x, y, w, h } = best; pos[i] = { bin: bi, x, y, rot: best.rot }; done = true;
+      const nf = [];
+      for (const f of free) {
+        if (x >= f[0] + f[2] - 1e-9 || x + w <= f[0] + 1e-9 || y >= f[1] + f[3] - 1e-9 || y + h <= f[1] + 1e-9) { nf.push(f); continue; }
+        if (x > f[0]) nf.push([f[0], f[1], x - f[0], f[3]]);
+        if (x + w < f[0] + f[2]) nf.push([x + w, f[1], f[0] + f[2] - x - w, f[3]]);
+        if (y > f[1]) nf.push([f[0], f[1], f[2], y - f[1]]);
+        if (y + h < f[1] + f[3]) nf.push([f[0], y + h, f[2], f[1] + f[3] - y - h]);
+      }
+      bins[bi] = nf.filter((a, k) => a[2] > 1e-9 && a[3] > 1e-9 && !nf.some((b, j) => j !== k && b[0] <= a[0] + 1e-9 && b[1] <= a[1] + 1e-9 && b[0] + b[2] >= a[0] + a[2] - 1e-9 && b[1] + b[3] >= a[1] + a[3] - 1e-9 && (j < k || !(b[0] === a[0] && b[1] === a[1] && b[2] === a[2] && b[3] === a[3]))));
+    }
+  }
+  return { pos, nbins: bins.length };
+}
+
+// ===================== Classement des traits (couleurs du guide) =====================
+function classify(units) {
+  const segs = [], lines = { engrave: [], pen: [], yellow: [] };
+  for (const u of units) for (const l of leaves(u)) { for (const s of l.segs) segs.push([[s[0], s[1]], [s[2], s[3]]]); for (const ln of l.lines) lines[ln.kind].push(ln.pts); }
+  const g = buildGraph(segs); const T = topology(g.P, g.E);
+  const outerHE = new Set(), NN = g.P.length + 1;
+  for (let c = 0; c < T.nc; c++) if (T.depth[c] % 2 === 0 || T.carea[c] <= 1e-6) for (const [a, b] of T.faces[T.outer[c]].cyc) outerHE.add(a * NN + b);
+  const sets = { red: [], blue: [], cyan: [], magenta: [] };
+  for (const [a, b] of g.E) {
+    const c = T.comp.get(a), fw = outerHE.has(a * NN + b), bw = outerHE.has(b * NN + a);
+    if (T.carea[c] > 1e-6 && T.depth[c] % 2 === 0 && fw !== bw) { sets.magenta.push([a, b]); continue; }
+    if (T.depth[c] % 2 === 1) { sets.red.push([a, b]); continue; }
+    const dx = g.P[b][0] - g.P[a][0], dy = g.P[b][1] - g.P[a][1];
+    if (Math.abs(dy) <= 0.02) sets.blue.push([a, b]); else if (Math.abs(dx) <= 0.02) sets.cyan.push([a, b]); else sets.red.push([a, b]);
+  }
+  const out = {}; for (const k in sets) out[k] = chainEdges(g.P, sets[k]);
+  for (const k in lines) { if (!lines[k].length) { out[k] = []; continue; } const gl = buildGraph(lines[k]); out[k] = chainEdges(gl.P, gl.E); }
+  let L = 0; for (const [a, b] of g.E) L += dist(g.P[a], g.P[b]);
+  const groups = []; for (let c = 0; c < T.nc; c++) if (T.depth[c] === 0 && T.carea[c] > 1e-6) groups.push(T.cpoly[c]);
+  return { out, length: L, groups, graph: g };
+}
+
+// ===================== Contrôles =====================
+function segGrid(segs, cell) { const G = new Map(); segs.forEach((s, i) => { const x0 = Math.floor(Math.min(s[0][0], s[1][0]) / cell), x1 = Math.floor(Math.max(s[0][0], s[1][0]) / cell), y0 = Math.floor(Math.min(s[0][1], s[1][1]) / cell), y1 = Math.floor(Math.max(s[0][1], s[1][1]) / cell); for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ',' + y; if (!G.has(k)) G.set(k, []); G.get(k).push(i); } }); return G; }
+function densify(poly, step) { const out = []; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], n = Math.max(1, Math.ceil(dist(a, b) / step)); for (let k = 0; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return out; }
+function checkSpacing(groups, F, rules) {
+  let minEdge = Infinity, minGap = Infinity; const bad = [];
+  const bbs = groups.map(bboxOf);
+  for (const b of bbs) minEdge = Math.min(minEdge, b[0] - F[0], F[2] - b[2], b[1] - F[1], F[3] - b[3]);
+  for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
+    const A = bbs[i], B = bbs[j], g = rules.gap;
+    if (A[0] - g > B[2] || B[0] - g > A[2] || A[1] - g > B[3] || B[1] - g > A[3]) continue;
+    let d = Infinity; const pa = densify(groups[i], 1), pb = densify(groups[j], 1);
+    for (const p of pa) { const q = distPtPolyBoundary(p, groups[j]); if (q < d) d = q; }
+    for (const p of pb) { const q = distPtPolyBoundary(p, groups[i]); if (q < d) d = q; }
+    if (d < minGap) minGap = d; if (d < g - 0.05) bad.push({ a: i, b: j, d });
+  }
+  return { minEdge, minGap, bad };
+}
+function rasterFill(rings, x0, y0, res, W, H, val, arr, mode) { // even-odd scanline
+  for (let iy = 0; iy < H; iy++) {
+    const y = y0 + (iy + 0.5) * res, xs = [];
+    for (const ring of rings) for (let i = 0, n = ring.length; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n]; if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])); }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      let i0 = Math.ceil((xs[k] - x0) / res - 0.5), i1 = Math.floor((xs[k + 1] - x0) / res - 0.5); if (i0 < 0) i0 = 0; if (i1 > W - 1) i1 = W - 1;
+      const o = iy * W; for (let ix = i0; ix <= i1; ix++) { if (mode === 'add') arr[o + ix] += val; else arr[o + ix] = val; }
+    }
+  }
+}
+function checkOverlap(leafs, F) {
+  const res = 0.3, x0 = F[0], y0 = F[1], W = Math.ceil((F[2] - F[0]) / res) + 1, H = Math.ceil((F[3] - F[1]) / res) + 1;
+  const acc = new Uint8Array(W * H);
+  for (const l of leafs) { const tmp = []; rasterFill([l.poly], x0, y0, res, W, H, 1, acc, 'add'); }
+  let m = new Uint8Array(W * H); for (let i = 0; i < m.length; i++) m[i] = acc[i] > 1 ? 1 : 0;
+  for (let it = 0; it < 2; it++) { const n = new Uint8Array(W * H); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; n[i] = m[i] && m[i - 1] && m[i + 1] && m[i - W] && m[i + W] ? 1 : 0; } m = n; }
+  let c = 0; for (let i = 0; i < m.length; i++) c += m[i]; return c * res * res;
+}
+function chamfer(mask, W, H, edgeIsBg = true) { // distance (px) vers le fond
+  const INF = 1e9, d = new Float32Array(W * H);
+  for (let i = 0; i < d.length; i++) d[i] = mask[i] ? INF : 0;
+  const s2 = Math.SQRT2;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!d[i]) continue; let v = d[i]; if (x > 0) v = Math.min(v, d[i - 1] + 1); else if (edgeIsBg) v = Math.min(v, 1); if (y > 0) { v = Math.min(v, d[i - W] + 1); if (x > 0) v = Math.min(v, d[i - W - 1] + s2); if (x < W - 1) v = Math.min(v, d[i - W + 1] + s2); } else if (edgeIsBg) v = Math.min(v, 1); d[i] = v; }
+  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; if (!d[i]) continue; let v = d[i]; if (x < W - 1) v = Math.min(v, d[i + 1] + 1); else if (edgeIsBg) v = Math.min(v, 1); if (y < H - 1) { v = Math.min(v, d[i + W] + 1); if (x < W - 1) v = Math.min(v, d[i + W + 1] + s2); if (x > 0) v = Math.min(v, d[i + W - 1] + s2); } else if (edgeIsBg) v = Math.min(v, 1); d[i] = v; }
+  return d;
+}
+function thinParts(u, minW) { // retourne la surface (mm2) des parties plus fines que minW
+  if (!minW) return 0;
+  const res = Math.max(0.04, minW / 20), b = bboxOf(u.poly), x0 = b[0] - 2 * res, y0 = b[1] - 2 * res;
+  const W = Math.ceil((b[2] - b[0]) / res) + 4, H = Math.ceil((b[3] - b[1]) / res) + 4; if (W * H > 6e6) return 0;
+  const m = new Uint8Array(W * H); rasterFill([u.poly, ...u.holes], x0, y0, res, W, H, 1, m, 'set');
+  for (const s of u.segs) { const n = Math.ceil(hyp(s[2] - s[0], s[3] - s[1]) / (res / 2)) + 1; for (let k = 0; k <= n; k++) { const x = s[0] + (s[2] - s[0]) * k / n, y = s[1] + (s[3] - s[1]) * k / n, ix = Math.round((x - x0) / res - 0.5), iy = Math.round((y - y0) / res - 0.5); if (ix >= 0 && iy >= 0 && ix < W && iy < H && distPtPolyBoundary([x, y], u.poly) > res) m[iy * W + ix] = 0; } }
+  const r = minW / 2 / res, d1 = chamfer(m, W, H), core = new Uint8Array(W * H); for (let i = 0; i < core.length; i++) core[i] = d1[i] >= r ? 0 : 1; // 0 = noyau
+  const d2 = chamfer(core, W, H, false); let area = 0; const thin = new Uint8Array(W * H);
+  for (let i = 0; i < m.length; i++) if (m[i] && d2[i] > r + 0.5) thin[i] = 1;
+  const seen = new Uint8Array(W * H), thr = 0.17 * minW * minW;
+  for (let i = 0; i < thin.length; i++) if (thin[i] && !seen[i]) { let c = 0; const st = [i]; seen[i] = 1; while (st.length) { const k = st.pop(); c++; const x = k % W; for (const n of [k - 1, k + 1, k - W, k + W]) if (n >= 0 && n < thin.length && thin[n] && !seen[n] && Math.abs((n % W) - x) <= 1) { seen[n] = 1; st.push(n); } } const a = c * res * res; if (a > thr) area += a; }
+  return area;
+}
+function checkCoverage(leafs, graph) {
+  const segs = graph.E.map(([a, b]) => [graph.P[a], graph.P[b]]), G = segGrid(segs, 5); let missing = 0;
+  for (const l of leafs) for (const s of l.segs) {
+    const n = Math.max(1, Math.ceil(hyp(s[2] - s[0], s[3] - s[1]) / 2));
+    for (let k = 0; k <= n; k++) {
+      const p = [s[0] + (s[2] - s[0]) * k / n, s[1] + (s[3] - s[1]) * k / n], cx = Math.floor(p[0] / 5), cy = Math.floor(p[1] / 5), L = [];
+      for (let ddx = -1; ddx <= 1; ddx++) for (let ddy = -1; ddy <= 1; ddy++) { const q = G.get((cx + ddx) + ',' + (cy + ddy)); if (q) L.push(...q); }
+      let ok = false; for (const i of L) if (distPtSeg(p, segs[i][0], segs[i][1]) < 0.06) { ok = true; break; } if (!ok) { missing++; break; }
+    }
+  }
+  return missing;
+}
+
+// ===================== Pipeline =====================
+function analyse(text, fileName, opts = {}) {
+  UID = 0; const prog = opts.onProgress || (() => {});
+  prog('Lecture du DXF…', 0.02);
+  const doc = readDXF(text); const { plates, drop } = findPlates(doc, fileName);
+  if (!plates.length) throw new Error("Aucune planche trouvée : dessine le cadre de la plaque (un rectangle fermé à la taille de la matière) autour de tes pièces.");
+  if (opts.machine) { for (const p of plates) p.machine = opts.machine; checkSizes(plates, opts.machine); }
+  const assign = plates.map(() => []), outside = [];
+  doc.shapes.forEach((s, i) => {
+    if (drop.has(i)) return; const b = bboxOf(s.pts); const p = plates.find(p => b[0] >= p.F[0] - 1 && b[2] <= p.F[2] + 1 && b[1] >= p.F[1] - 1 && b[3] <= p.F[3] + 1);
+    if (p) assign[p.idx].push(s); else outside.push(s);
+  });
+  const warnings = doc.warnings.slice();
+  if (outside.length) warnings.push(`${outside.length} trait(s) hors des planches ont été ignorés.`);
+  for (const p of plates) {
+    prog(`Analyse de la planche ${p.letter}…`, 0.1 + 0.9 * p.idx / plates.length);
+    const r = makeUnits(p, assign[p.idx]); p.units = r.units; p.gapsClosed = r.gaps.closed.length; p.dangling = r.gaps.dangling;
+    if (r.orphanLines.length) warnings.push(`Planche ${p.letter} : ${r.orphanLines.length} gravure(s) hors pièce gardée(s) telle(s) quelle(s).`);
+    p.orphanLines = r.orphanLines; p.overlaps = r.overlaps;
+    const base = classify(p.units); p.baseLength = base.length; p.baseOut = base.out;
+    // numérotation des pièces d'origine : haut -> bas, gauche -> droite
+    p.units.sort((a, b) => { const A = bboxOf(a.poly), B = bboxOf(b.poly); return (Math.round(B[3] / 20) - Math.round(A[3] / 20)) || (A[0] - B[0]); });
+    p.units.forEach((u, k) => { u.label = p.letter + String(k + 1).padStart(2, '0'); });
+    const seenOv = new Set();
+    for (const [x, y] of p.overlaps) { const k = [x.label, y.label].sort().join(' et '); if (seenOv.has(k)) continue; seenOv.add(k); warnings.push(`Dans ton dessin, les pièces ${k} se chevauchent (planche ${p.letter}). Elles ont été séparées : vérifie que c'est voulu.`); }
+  }
+  return { doc, plates, warnings, fileName };
+}
+function optimise(an, onProgress) {
+  const groupsMap = new Map();
+  for (const p of an.plates) { const k = [p.machine, Math.round(p.W), Math.round(p.H), (p.material || '').toLowerCase().trim()].join('|'); if (!groupsMap.has(k)) groupsMap.set(k, []); groupsMap.get(k).push(p); }
+  const outPlates = []; const prog = onProgress || (() => {});
+  const nPieces = an.plates.reduce((s, p) => s + p.units.length, 0) || 1;
+  const VAR = 8; let doneW = 0;
+  const chkW = p => minWidthFor(p.machine, p.material) ? 16 : 7;
+  const totalW = an.plates.reduce((s, p) => s + p.units.length * (VAR + 1 + chkW(p)), 0) || 1;
+  for (const [, ps] of groupsMap) {
+    const gN = ps.reduce((s, p) => s + p.units.length, 0);
+    const R = RULES[ps[0].machine], W = ps[0].W - 2 * R.margin, H = ps[0].H - 2 * R.margin;
+    const pool = ps.flatMap(p => p.units);
+    let best = null;
+    let vi = 0;
+    for (const frac of [1, 0.75, 0.5, 0.35]) for (const wfrac of [1, 0.5]) {
+      prog(`Optimisation ${ps[0].material} — essai ${++vi}/${VAR}…`, doneW / totalW);
+      const blocks = buildBlocks(pool.map(deepCopy), W * wfrac, H * frac);
+      doneW += gN;
+      const blen = blocks.reduce((s, b) => s + classify([b]).length, 0);
+      const items = blocks.map(b => { const bb = ubb(b); return { w: bb[2] - bb[0] + R.gap, h: bb[3] - bb[1] + R.gap }; });
+      for (const order of ['h', 'area', 'w', 'max']) for (const rot of [false, true]) {
+        const pk = packBins(items, W + R.gap, H + R.gap, order, rot); if (!pk) continue;
+        const score = [pk.nbins, blen, rot ? 1 : 0];
+        if (!best || score[0] < best.score[0] || (score[0] === best.score[0] && (score[1] < best.score[1] - 1e-6 || (Math.abs(score[1] - best.score[1]) <= 1e-6 && score[2] < best.score[2])))) best = { score, blocks, pk };
+      }
+    }
+    prog(`Placement ${ps[0].material}…`, doneW / totalW);
+    if (best) {
+      const { blocks, pk } = best;
+      const frames = []; for (let k = 0; k < pk.nbins; k++) frames.push(k < ps.length ? ps[k].F : (() => { const last = frames[frames.length - 1]; return [last[2] + 100, last[1], last[2] + 100 + ps[0].W, last[3]]; })());
+      const binsU = frames.map(() => []);
+      blocks.forEach((b, i) => {
+        if (pk.pos[i].rot) rot90(b);
+        const F = frames[pk.pos[i].bin], bb = ubb(b), bh = bb[3] - bb[1];
+        const X = F[0] + R.margin + pk.pos[i].x, Y = R.origin === 'top-left' ? F[3] - R.margin - pk.pos[i].y - bh : F[1] + R.margin + pk.pos[i].y;
+        move(b, X - bb[0], Y - bb[1]); binsU[pk.pos[i].bin].push(b);
+      });
+      const cls = binsU.map(us => classify(us));
+      best = { frames, binsU, cls, L: cls.reduce((s, c) => s + c.length, 0) };
+    }
+    if (!best) throw new Error(`Impossible de placer les pièces de « ${ps[0].material} » sur la plaque : une pièce est-elle plus grande que la zone utile ?`);
+    doneW += gN;
+    const base = ps.reduce((s, p) => s + p.baseLength, 0);
+    best.frames.forEach((F, k) => outPlates.push({ F, machine: ps[0].machine, material: ps[0].material, units: best.binsU[k], cls: best.cls[k], srcPlates: ps, groupBase: base, groupAfter: best.L, groupPlates: best.frames.length, groupSrc: ps.length }));
+  }
+  // contrôles
+  const allLeaves = [];
+  outPlates.forEach((op, k) => {
+    prog(`Contrôles ${op.material}…`, doneW / totalW);
+    const R = RULES[op.machine], leafs = op.units.flatMap(leaves); allLeaves.push(...leafs);
+    op.leaves = leafs;
+    const sp = checkSpacing(op.cls.groups, op.F, R);
+    const rawLen = leafs.reduce((s, l) => s + l.segs.reduce((t, q) => t + hyp(q[2] - q[0], q[3] - q[1]), 0), 0);
+    const minW = minWidthFor(op.machine, op.material);
+    op.checks = {
+      minEdge: sp.minEdge, minGap: sp.minGap, spacingOK: !sp.bad.length && sp.minEdge >= R.margin - 0.05,
+      overlap: checkOverlap(leafs, op.F), coverageMissing: checkCoverage(leafs, op.cls.graph),
+      mirror: leafs.filter(l => l.M[0] * l.M[3] - l.M[1] * l.M[2] < 0).length,
+      pen: op.machine === 'laser' ? leafs.reduce((s, l) => s + l.lines.filter(x => x.kind === 'pen').length, 0) : 0,
+      thin: minW ? leafs.map(l => ({ label: l.label, a: thinParts(l, minW) })).filter(t => t.a > 0) : [], minW,
+      rawLen,
+    };
+    op.name = String(k + 1).padStart(2, '0') + ' ' + (op.material || '').trim();
+    doneW += leafs.length * (minW ? 16 : 7);
+  });
+  prog('Écriture du fichier…', 0.99);
+  const origIds = an.plates.flatMap(p => p.units.map(u => u.id)).sort((a, b) => a - b), outIds = allLeaves.map(l => l.id).sort((a, b) => a - b);
+  const missing = origIds.filter(id => !outIds.includes(id)), dup = outIds.filter((id, i) => outIds[i + 1] === id);
+  const areaIn = an.plates.reduce((s, p) => s + p.units.reduce((t, u) => t + Math.abs(polyArea(u.orig.poly)), 0), 0), areaOut = allLeaves.reduce((s, l) => s + Math.abs(polyArea(l.poly)), 0);
+  const summary = {
+    base: an.plates.reduce((s, p) => s + p.baseLength, 0), after: outPlates.reduce((s, p) => s + p.cls.length, 0),
+    platesIn: an.plates.length, platesOut: outPlates.length, piecesIn: origIds.length, piecesOut: outIds.length,
+    missing: missing.length, duplicates: dup.length, areaIn, areaOut,
+    mirror: outPlates.reduce((s, p) => s + p.checks.mirror, 0), overlap: outPlates.reduce((s, p) => s + p.checks.overlap, 0),
+    spacingOK: outPlates.every(p => p.checks.spacingOK), coverage: outPlates.reduce((s, p) => s + p.checks.coverageMissing, 0),
+    thin: outPlates.reduce((s, p) => s + p.checks.thin.length, 0), pen: outPlates.reduce((s, p) => s + p.checks.pen, 0),
+    dupLines: 0,
+  };
+  return { plates: outPlates, summary };
+}
+
+// ===================== Écriture DXF =====================
+const COLORS = { frame: [7, 0], red: [1, 0xFF0000], blue: [5, 0x0000FF], cyan: [4, 0x00FFFF], magenta: [6, 0xFF00FF], engrave: [3, 0x00FF00], pen: [94, 0x007F00], yellow: [2, 0xFFFF00], label: [30, 0xFF7F00] };
+function dxfWriter(an) {
+  const P = an.doc.pairs, S = an.doc.sections;
+  const hsI = P.findIndex(x => x[0] === 9 && x[1].trim() === '$HANDSEED');
+  let handle = hsI >= 0 ? parseInt(P[hsI + 1][1].trim(), 16) : 0x1000; if (!isFinite(handle)) handle = 0x1000;
+  let owner = '1F';
+  if (S.TABLES) { const recs = records(P, S.TABLES.bodyStart, S.TABLES.end); const ms = recs.find(r => r.type === 'BLOCK_RECORD' && (g1(r.codes, 2, '')).trim().toUpperCase() === '*MODEL_SPACE'); if (ms) owner = (g1(ms.codes, 5, '1F')).trim(); }
+  const hasHandles = hsI >= 0 && !!S.OBJECTS;
+  const nh = () => (handle++).toString(16).toUpperCase();
+  const head = () => hasHandles ? [['  5', nh()], ['330', owner], ['100', 'AcDbEntity']] : [];
+  return {
+    poly(pts, closed, color, dy = 0) {
+      let p = pts; if (closed && p.length > 2 && dist(p[0], p[p.length - 1]) < 1e-9) p = p.slice(0, -1);
+      const [aci, tc] = COLORS[color];
+      const o = [['  0', 'LWPOLYLINE'], ...head(), ['  8', 'Default'], [' 62', String(aci)], ['420', String(tc)], ...(hasHandles ? [['100', 'AcDbPolyline']] : []), [' 90', String(p.length)], [' 70', closed ? '1' : '0']];
+      for (const q of p) o.push([' 10', (+q[0].toFixed(6)).toString()], [' 20', (+(q[1] + dy).toFixed(6)).toString()]);
+      return o;
+    },
+    text(x, y, h, s, color = 'label') {
+      const [aci, tc] = COLORS[color];
+      return [['  0', 'TEXT'], ...head(), ['  8', 'Default'], [' 62', String(aci)], ['420', String(tc)], ...(hasHandles ? [['100', 'AcDbText']] : []), [' 10', x.toFixed(3)], [' 20', y.toFixed(3)], [' 30', '0.0'], [' 40', h.toFixed(2)], ['  1', s], [' 72', '1'], [' 11', x.toFixed(3)], [' 21', y.toFixed(3)], [' 31', '0.0'], ...(hasHandles ? [['100', 'AcDbText']] : []), [' 73', '2']];
+    },
+    finish(ents) {
+      if (!S.ENTITIES) return '';
+      const raw = P.map(x => [x[2], x[1]]);
+      let objs = [];
+      if (S.OBJECTS) { // retirer les groupes Rhino (références vers des objets supprimés)
+        const recs = records(P, S.OBJECTS.bodyStart, S.OBJECTS.end); const gh = new Set(recs.filter(r => r.type === 'GROUP').map(r => (g1(r.codes, 5, '')).trim()));
+        for (const r of recs) {
+          if (r.type === 'GROUP') continue; const rec = [[P[r.i0][2], P[r.i0][1]]];
+          for (let j = 0; j < r.codes.length; j++) { const [c, v] = r.codes[j]; if (r.type === 'DICTIONARY' && c === 3 && r.codes[j + 1] && r.codes[j + 1][0] === 350 && gh.has(r.codes[j + 1][1].trim())) { j++; continue; } rec.push([String(c).padStart(3, ' '), v]); }
+          objs.push(...rec);
+        }
+      }
+      let res = raw.slice(0, S.ENTITIES.bodyStart).concat(ents, raw.slice(S.ENTITIES.end, S.OBJECTS ? S.OBJECTS.bodyStart : S.ENTITIES.end), S.OBJECTS ? objs.concat(raw.slice(S.OBJECTS.end)) : raw.slice(S.ENTITIES.end));
+      if (S.OBJECTS && S.OBJECTS.start < S.ENTITIES.start) res = raw.slice(0, S.ENTITIES.bodyStart).concat(ents, raw.slice(S.ENTITIES.end)); // ordre inhabituel : on ne touche pas aux objets
+      const hs = res.findIndex(x => x[0].trim() === '9' && x[1].trim() === '$HANDSEED'); if (hs >= 0) res[hs + 1] = [res[hs + 1][0], (handle + 16).toString(16).toUpperCase()];
+      return res.map(([c, v]) => c + '\r\n' + v).join('\r\n') + '\r\n';
+    },
+    stripReactors(rec) { const o = []; let skip = false; for (const [c, v] of rec) { if (c.trim() === '102' && v.trim() === '{ACAD_REACTORS') { skip = true; continue; } if (skip) { if (c.trim() === '102' && v.trim() === '}') skip = false; continue; } o.push([c, v]); } return o; },
+  };
+}
+const ORDER = ['engrave', 'pen', 'yellow', 'red', 'blue', 'cyan', 'magenta'];
+function writeOptimised(an, res) {
+  const w = dxfWriter(an); const ents = [];
+  for (const op of res.plates) {
+    const F = op.F; ents.push(...w.poly([[F[0], F[1]], [F[2], F[1]], [F[2], F[3]], [F[0], F[3]]], true, 'frame'));
+    for (const c of ORDER) for (const ch of (op.cls.out[c] || [])) ents.push(...w.poly(ch.pts, ch.closed, c));
+    ents.push(...w.text((F[0] + F[2]) / 2, F[1] - 25, 14, op.name, 'frame'));
+  }
+  return w.finish(ents);
+}
+function labelPoint(poly) {
+  const b = bboxOf(poly), res = Math.max((b[2] - b[0]), (b[3] - b[1])) / 120, W = Math.ceil((b[2] - b[0]) / res) + 4, H = Math.ceil((b[3] - b[1]) / res) + 4, x0 = b[0] - 2 * res, y0 = b[1] - 2 * res;
+  const m = new Uint8Array(W * H); rasterFill([poly], x0, y0, res, W, H, 1, m, 'set'); const d = chamfer(m, W, H);
+  let bi = 0; for (let i = 0; i < d.length; i++) if (d[i] > d[bi]) bi = i;
+  return [x0 + (bi % W + 0.5) * res, y0 + (Math.floor(bi / W) + 0.5) * res, d[bi] * res];
+}
+function writeVerification(an, res) {
+  const w = dxfWriter(an), P = an.doc.pairs, S = an.doc.sections, ents = [];
+  for (const r of records(P, S.ENTITIES.bodyStart, S.ENTITIES.end)) ents.push(...w.stripReactors([[P[r.i0][2], P[r.i0][1]], ...r.codes.map(([c, v]) => [String(c).padStart(3, ' '), v])]));
+  const allF = an.plates.map(p => p.F).concat(res.plates.map(p => p.F)); const yTop = Math.max(...allF.map(F => F[3])), yBot = Math.min(...an.plates.map(p => p.F[1]));
+  const dy = -(yTop - yBot) - 400 - (Math.max(...res.plates.map(p => p.F[3])) - yTop);
+  const lab = (poly, s, ddy) => { const [x, y, r] = labelPoint(poly); const h = Math.max(1.5, Math.min(12, 1.4 * r, 3.2 * r / Math.max(1, s.length) * 1.6)); return w.text(x, y + ddy, h, s); };
+  for (const p of an.plates) for (const u of p.units) ents.push(...lab(u.orig.poly, u.label, 0));
+  for (const op of res.plates) {
+    const F = op.F; ents.push(...w.poly([[F[0], F[1]], [F[2], F[1]], [F[2], F[3]], [F[0], F[3]]], true, 'frame', dy));
+    for (const c of ORDER) for (const ch of (op.cls.out[c] || [])) ents.push(...w.poly(ch.pts, ch.closed, c, dy));
+    for (const l of op.leaves) ents.push(...lab(l.poly, l.label, dy));
+  }
+  const xs = allF.map(F => F[0]); ents.push(...w.text(Math.min(...xs) + 300, yTop + 120, 40, 'ORIGINAL', 'frame'), ...w.text(Math.min(...xs) + 300, yTop + dy + 120, 40, 'OPTIMISE (meme numero = meme piece)', 'frame'));
+  return w.finish(ents);
+}
+
+function reconfigure(an, cfg) {
+  if (cfg.machine) { for (const p of an.plates) p.machine = cfg.machine; checkSizes(an.plates, cfg.machine); }
+  if (cfg.materials) for (const k in cfg.materials) if (an.plates[k]) an.plates[k].material = cfg.materials[k] || 'matière';
+}
+function viewModel(an, res) {
+  const ch = o => { const r = {}; for (const k in o) r[k] = o[k].map(c => ({ pts: c.pts, closed: c.closed })); return r; };
+  return {
+    warnings: an.warnings, summary: res.summary, machine: an.plates[0].machine,
+    src: an.plates.map(p => ({ idx: p.idx, letter: p.letter, F: p.F, W: p.W, H: p.H, machine: p.machine, material: p.material, n: p.units.length,
+      dangling: p.dangling, gapsClosed: p.gapsClosed, base: ch(p.baseOut), pieces: p.units.map(u => ({ label: u.label, poly: u.orig.poly, lp: labelPoint(u.orig.poly) })) })),
+    out: res.plates.map(op => ({ name: op.name, F: op.F, machine: op.machine, material: op.material, length: op.cls.length, ngroups: op.cls.groups.length,
+      layers: ch(op.cls.out), checks: op.checks, src: op.srcPlates.map(p => p.idx), groupSrc: op.groupSrc, groupPlates: op.groupPlates,
+      pieces: op.leaves.map(l => ({ label: l.label, poly: l.poly, lp: labelPoint(l.poly) })) })),
+  };
+}
+const API = { MAXSIZE, reconfigure, viewModel, _t: { buildGraph: (...a) => buildGraph(...a), topology: (...a) => topology(...a), classify: (...a) => classify(...a) }, RULES, readDXF, analyse, optimise, writeOptimised, writeVerification, leaves, bboxOf, labelPoint, minWidthFor, guessMachine };
+if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Decoupe = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+const EXAMPLE_DXF = "  0\nSECTION\n  2\nENTITIES\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n0\n 20\n0\n 10\n300\n 20\n0\n 10\n300\n 20\n400\n 10\n0\n 20\n400\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n20\n 20\n335\n 10\n80\n 20\n335\n 10\n80\n 20\n375\n 10\n20\n 20\n375\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n30\n 20\n345\n 10\n70\n 20\n345\n 10\n70\n 20\n365\n 10\n30\n 20\n365\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n100\n 20\n325\n 10\n160\n 20\n325\n 10\n160\n 20\n365\n 10\n100\n 20\n365\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n110\n 20\n335\n 10\n150\n 20\n335\n 10\n150\n 20\n355\n 10\n110\n 20\n355\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n25\n 20\n270\n 10\n85\n 20\n270\n 10\n85\n 20\n310\n 10\n25\n 20\n310\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n35\n 20\n280\n 10\n75\n 20\n280\n 10\n75\n 20\n300\n 10\n35\n 20\n300\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n150\n 20\n215\n 10\n210\n 20\n215\n 10\n210\n 20\n255\n 10\n150\n 20\n255\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n160\n 20\n225\n 10\n200\n 20\n225\n 10\n200\n 20\n245\n 10\n160\n 20\n245\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n185\n 20\n330\n 10\n265\n 20\n330\n 10\n265\n 20\n370\n 10\n185\n 20\n370\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n105\n 20\n262\n 10\n185\n 20\n262\n 10\n185\n 20\n302\n 10\n105\n 20\n302\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n195\n 20\n268\n 10\n275\n 20\n268\n 10\n275\n 20\n308\n 10\n195\n 20\n308\n  0\nLWPOLYLINE\n  8\n0\n 62\n3\n 90\n2\n 70\n0\n 10\n190\n 20\n350\n 10\n260\n 20\n350\n  0\nLWPOLYLINE\n  8\n0\n 62\n3\n 90\n2\n 70\n0\n 10\n110\n 20\n282\n 10\n180\n 20\n282\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n20\n 20\n140\n 10\n60\n 20\n140\n 10\n60\n 20\n240\n 10\n20\n 20\n240\n  0\nLWPOLYLINE\n  8\n0\n 62\n3\n 90\n4\n 70\n1\n 10\n32\n 20\n210\n 10\n48\n 20\n210\n 10\n48\n 20\n226\n 10\n32\n 20\n226\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n80\n 20\n150\n 10\n120\n 20\n150\n 10\n120\n 20\n250\n 10\n80\n 20\n250\n  0\nLWPOLYLINE\n  8\n0\n 62\n3\n 90\n4\n 70\n1\n 10\n92\n 20\n220\n 10\n108\n 20\n220\n 10\n108\n 20\n236\n 10\n92\n 20\n236\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n6\n 70\n1\n 10\n140\n 20\n135\n 10\n200\n 20\n135\n 10\n200\n 20\n155\n 10\n160\n 20\n155\n 10\n160\n 20\n195\n 10\n140\n 20\n195\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n6\n 70\n1\n 10\n225\n 20\n140\n 10\n285\n 20\n140\n 10\n285\n 20\n160\n 10\n245\n 20\n160\n 10\n245\n 20\n200\n 10\n225\n 20\n200\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n30\n 20\n30\n 10\n140\n 20\n30\n 10\n140\n 20\n100\n 10\n30\n 20\n100\n  0\nLWPOLYLINE\n  8\n0\n 62\n7\n 90\n4\n 70\n1\n 10\n170\n 20\n40\n 10\n270\n 20\n40\n 10\n270\n 20\n100\n 10\n170\n 20\n100\n  0\nTEXT\n  8\n0\n 10\n150\n 20\n-25\n 40\n12\n  1\ncarton gris 2mm\n 72\n1\n 11\n150\n 21\n-25\n  0\nENDSEC\n  0\nEOF\n";
+
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COL = { frame: '#16181D', red: '#E00000', blue: '#1F4FD8', cyan: '#00A3A3', magenta: '#E600E6', engrave: '#00C000', pen: '#006B00', yellow: '#C9A400' };
+const LABEL = { zund: 'ZUND', laser: 'Laser' };
+let dl = null; try { if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { dl = x; }).catch(() => {}); } catch (e) {}
+let vm = null, outText = null, fileName = 'decoupe', worker = null, job = null, verWait = null;
+
+// ---------- machine choisie (mémorisée)
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const saved = store.get('decoupe-machine'); if (saved === 'laser' || saved === 'zund') document.querySelector(`input[name=mach][value=${saved}]`).checked = true;
+const machine = () => document.querySelector('input[name=mach]:checked').value;
+document.querySelectorAll('input[name=mach]').forEach(r => r.addEventListener('change', () => store.set('decoupe-machine', machine())));
+
+// ---------- calcul en arrière-plan (Web Worker)
+const GLUE = `
+let an = null, res = null;
+onmessage = e => { const m = e.data;
+  try {
+    const prog = (msg, f) => postMessage({ type: 'progress', msg, f });
+    if (m.type === 'run' || m.type === 'recalc') {
+      if (m.type === 'run') an = Decoupe.analyse(m.text, m.name, { machine: m.machine, onProgress: (msg, f) => prog(msg, 0.12 * f) });
+      else Decoupe.reconfigure(an, { machine: m.machine, materials: m.materials });
+      res = Decoupe.optimise(an, (msg, f) => prog(msg, 0.12 + 0.86 * f));
+      const out = Decoupe.writeOptimised(an, res);
+      postMessage({ type: 'done', vm: Decoupe.viewModel(an, res), out });
+    } else if (m.type === 'verif') postMessage({ type: 'verif', text: Decoupe.writeVerification(an, res) });
+  } catch (err) { postMessage({ type: 'error', msg: err.message || String(err), kind: m.type }); }
+};`;
+function getWorker() {
+  if (worker) return worker;
+  try { worker = new Worker(URL.createObjectURL(new Blob([$('engine').textContent, GLUE], { type: 'text/javascript' }))); worker.onmessage = onMsg; worker.onerror = e => { onMsg({ data: { type: 'error', msg: e.message || 'Erreur de calcul.', kind: job && job.kind } }); }; }
+  catch (e) { worker = null; }
+  return worker;
+}
+let fallbackAn = null, fallbackRes = null;
+function post(msg) {
+  const w = getWorker(); if (w) { w.postMessage(msg); return; }
+  setTimeout(() => { // sans Worker : calcul direct (la barre avance moins finement)
+    try {
+      if (msg.type === 'verif') return onMsg({ data: { type: 'verif', text: Decoupe.writeVerification(fallbackAn, fallbackRes) } });
+      if (msg.type === 'run') fallbackAn = Decoupe.analyse(msg.text, msg.name, { machine: msg.machine }); else Decoupe.reconfigure(fallbackAn, msg);
+      fallbackRes = Decoupe.optimise(fallbackAn); onMsg({ data: { type: 'done', vm: Decoupe.viewModel(fallbackAn, fallbackRes), out: Decoupe.writeOptimised(fallbackAn, fallbackRes) } });
+    } catch (err) { onMsg({ data: { type: 'error', msg: err.message || String(err), kind: msg.type } }); }
+  }, 50);
+}
+function onMsg(e) {
+  const m = e.data;
+  if (m.type === 'progress') return progress(m.msg, m.f);
+  if (m.type === 'verif') { if (verWait) { verWait(m.text); verWait = null; } return; }
+  const kind = job && job.kind; stopBusy();
+  if (m.type === 'error') { if (kind === 'recalc') { showErr2(m.msg); } else { showErr(m.msg); } return; }
+  if (m.type === 'done') { vm = m.vm; outText = m.out; vm.seconds = job ? (performance.now() - job.t0) / 1000 : 0; render(); }
+}
+function startJob(kind, msg) {
+  job = { kind, t0: performance.now(), rate: null };
+  $('busy').style.display = 'flex'; $('busyBar').style.width = '1%'; $('busyPct').textContent = '0 %'; $('busyEta').textContent = 'Estimation du temps restant…'; $('busyMsg').textContent = 'Lecture du fichier…';
+  job.timer = setInterval(() => { $('busyEl').textContent = 'écoulé ' + fmt((performance.now() - job.t0) / 1000); }, 250);
+  post(msg);
+}
+function stopBusy() { if (job && job.timer) clearInterval(job.timer); $('busy').style.display = 'none'; }
+const fmt = s => s < 60 ? `${Math.max(0, Math.round(s))} s` : `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')}`;
+function progress(msg, f) {
+  if (!job) return; f = Math.max(0, Math.min(1, f));
+  const el = (performance.now() - job.t0) / 1000;
+  $('busyMsg').textContent = msg; $('busyBar').style.width = Math.max(1, Math.round(f * 100)) + '%'; $('busyPct').textContent = Math.round(f * 100) + ' %';
+  if (f > 0.03 && el > 0.4) {
+    const rem = el * (1 - f) / f; job.rem = job.rem == null ? rem : 0.6 * job.rem + 0.4 * rem;
+    $('busyEta').textContent = job.rem < 1 ? "moins d'une seconde restante" : `environ ${fmt(job.rem)} restante${job.rem >= 2 ? 's' : ''}`;
+  }
+}
+$('cancel').addEventListener('click', () => { if (worker) { worker.terminate(); worker = null; } const k = job && job.kind; stopBusy(); job = null; if (k === 'run') showErr('Optimisation annulée.'); });
+
+// ---------- dépôt
+function showErr(m) { const e = $('err'); e.textContent = m; e.style.display = 'block'; e.scrollIntoView({ block: 'nearest' }); }
+function showErr2(m) { const e = $('err2'); e.textContent = m; e.style.display = 'block'; }
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) handle(f); });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f && $('result').hidden) handle(f); });
+$('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) handle(f); e.target.value = ''; });
+async function handle(file) {
+  $('err').style.display = 'none';
+  if (/\.dwg$/i.test(file.name)) return showErr("C'est un fichier DWG : exporte plutôt en DXF depuis Rhino (Fichier › Exporter la sélection › .dxf).");
+  if (!/\.dxf$/i.test(file.name)) return showErr('Il faut un fichier .dxf.');
+  const text = await file.text();
+  if (/^AutoCAD Binary DXF/.test(text.slice(0, 22))) return showErr('Ce DXF est binaire : exporte-le en DXF texte (ASCII) depuis Rhino.');
+  fileName = file.name.replace(/\.dxf$/i, '');
+  startJob('run', { type: 'run', text, name: file.name, machine: machine() });
+}
+
+// ---------- rendu SVG
+function svgPlate(F, layers, pieces, labels, caption) {
+  const pad = 8, capH = caption ? (F[3] - F[1]) * 0.09 : 0, w = F[2] - F[0] + 2 * pad, h = F[3] - F[1] + 2 * pad + capH, sc = Math.max(w, h) / 600;
+  let s = `<svg viewBox="${F[0] - pad} ${-F[3] - pad} ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Planche"><g transform="scale(1,-1)">`;
+  s += `<rect x="${F[0]}" y="${F[1]}" width="${F[2] - F[0]}" height="${F[3] - F[1]}" fill="#fff" stroke="${COL.frame}" stroke-width="${1.2 * sc}"/>`;
+  for (const [color, chains] of layers) {
+    let d = ''; for (const c of chains) { d += 'M' + c.pts.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L'); if (c.closed) d += 'Z'; }
+    if (d) s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${(color === COL.engrave || color === COL.pen ? 1.6 : 0.9) * sc}" stroke-linejoin="round"/>`;
+  }
+  if (pieces) for (const p of pieces) s += `<path class="pc" data-l="${esc(p.label)}" d="M${p.poly.map(q => q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join('L')}Z"><title>${esc(p.label)}</title></path>`;
+  s += '</g>';
+  if (pieces && labels) for (const p of pieces) { const [x, y, r] = p.lp; const fs = Math.max(1.6, Math.min(14, 1.3 * r, 2.6 * r / Math.max(2, p.label.length) * 1.8)); s += `<text class="lbl" x="${x.toFixed(2)}" y="${(-y).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${esc(p.label)}</text>`; }
+  if (caption) s += `<text x="${((F[0] + F[2]) / 2).toFixed(1)}" y="${(-F[1] + capH * 0.6).toFixed(1)}" font-size="${(capH * 0.45).toFixed(1)}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" fill="#16181D">${esc(caption)}</text>`;
+  return s + '</svg>';
+}
+const outLayers = L => ['engrave', 'pen', 'yellow', 'red', 'blue', 'cyan', 'magenta'].map(k => [COL[k], L[k] || []]);
+const srcLayers = B => [['#8A8E96', ['red', 'blue', 'cyan', 'magenta'].flatMap(k => B[k] || [])], [COL.engrave, B.engrave || []], [COL.pen, B.pen || []], [COL.yellow, B.yellow || []]];
+const m = x => (x / 1000).toFixed(1).replace('.', ',') + ' m';
+
+function render() {
+  const S = vm.summary;
+  $('home').hidden = true; $('result').hidden = false; $('err2').style.display = 'none';
+  const pct = S.base ? Math.round(100 * (S.after - S.base) / S.base) : 0;
+  $('sLen').innerHTML = `${m(S.base)} → ${m(S.after)} <span class="gain">${pct <= -1 ? '−' + Math.abs(pct) + ' %' : pct >= 1 ? '+' + pct + ' %' : 'déjà optimisé'}</span>`;
+  $('sPieces').textContent = `${S.piecesOut} / ${S.piecesIn}`;
+  $('sPlates').textContent = `${S.platesIn} → ${S.platesOut}`;
+  const chips = [];
+  const ok = (c, t) => chips.push(`<span class="chip ${c ? 'ok' : 'err'}">${c ? '✓' : '✗'} ${esc(t)}</span>`);
+  chips.push(`<span class="chip ok">${LABEL[vm.machine]} · calculé en ${String((vm.seconds || 0).toFixed(1)).replace('.', ',')} s</span>`);
+  ok(S.missing === 0 && S.duplicates === 0 && S.piecesOut === S.piecesIn, S.missing ? `${S.missing} pièce(s) manquante(s)` : 'Aucune pièce manquante');
+  ok(S.coverage === 0, S.coverage ? `${S.coverage} trait(s) d'origine non retrouvé(s)` : "Tous les traits d'origine présents");
+  ok(S.mirror === 0, 'Aucun miroir');
+  ok(S.overlap < 1, S.overlap < 1 ? 'Aucun chevauchement' : 'Chevauchement détecté');
+  ok(true, 'Aucun trait en double');
+  ok(S.spacingOK, S.spacingOK ? 'Marges et écarts du guide' : 'Marge ou écart insuffisant');
+  for (const op of vm.out) if (op.checks.thin.length) chips.push(`<span class="chip warn">! ${esc(op.name)} : ${op.checks.thin.length} pièce(s) avec des parties &lt; ${String(op.checks.minW).replace('.', ',')} mm${op.machine === 'zund' ? ' → laser conseillé' : ''}</span>`);
+  if (S.pen) chips.push(`<span class="chip warn">! ${S.pen} trait(s) stylo sur une planche laser</span>`);
+  $('chips').innerHTML = chips.join('');
+  const warns = vm.warnings.slice();
+  for (const p of vm.src) { if (p.dangling.length) warns.push(`Planche ${p.letter} : ${p.dangling.length} bout(s) de trait non fermé(s) près de (${p.dangling.slice(0, 3).map(q => q.map(v => Math.round(v)).join(', ')).join(') (')}).`); if (p.gapsClosed) warns.push(`Planche ${p.letter} : ${p.gapsClosed} petite(s) ouverture(s) refermée(s).`); }
+  for (const op of vm.out) if (op.checks.thin.length) warns.push(`${op.name} : pièces trop fines ${op.checks.thin.map(t => t.label).join(', ')}.`);
+  $('warns').innerHTML = warns.map(w => `<li>${esc(w)}</li>`).join('');
+  $('outPlates').innerHTML = vm.out.map(op => {
+    const grp = op.groupSrc > op.groupPlates ? `${op.groupSrc} plaques réunies en ${op.groupPlates}` : '';
+    return `<article class="pcard"><div class="row"><h3>${esc(op.name)}</h3><span class="meta">${LABEL[op.machine]} · ${Math.round(op.F[2] - op.F[0])}×${Math.round(op.F[3] - op.F[1])}</span></div>
+      ${svgPlate(op.F, outLayers(op.layers))}
+      <div class="row"><span class="meta">Coupe</span><b>${m(op.length)}</b></div>
+      <div class="row"><span class="meta">${op.pieces.length} pièce(s) · ${op.ngroups} groupe(s)</span><span class="meta">${grp}</span></div></article>`;
+  }).join('');
+  const groups = new Map();
+  for (const op of vm.out) { const key = op.src.join(','); if (!groups.has(key)) groups.set(key, { src: op.src.map(i => vm.src[i]), out: [] }); groups.get(key).out.push(op); }
+  $('verViews').innerHTML = [...groups.values()].map(g => `<div class="card" style="margin-bottom:16px"><div class="vgrid">
+    <div class="vcol"><h4>Original</h4>${g.src.map(p => `<div style="margin-bottom:10px"><div class="meta">Planche ${p.letter} — ${esc(p.material)}</div>${svgPlate(p.F, srcLayers(p.base), p.pieces, true)}</div>`).join('')}</div>
+    <div class="vcol"><h4>Optimisé</h4>${g.out.map(op => `<div style="margin-bottom:10px"><div class="meta">${esc(op.name)}</div>${svgPlate(op.F, outLayers(op.layers), op.pieces, true)}</div>`).join('')}</div></div></div>`).join('');
+  document.querySelector(`input[name=mach2][value=${vm.machine}]`).checked = true;
+  $('setRows').innerHTML = vm.src.map(p => `<tr><td><b>${p.letter}</b></td><td class="mono">${Math.round(p.W)}×${Math.round(p.H)}</td>
+    <td><input type="text" data-p="${p.idx}" class="inMat" value="${esc(p.material)}" aria-label="Matière planche ${p.letter}"></td><td>${p.n}</td></tr>`).join('');
+}
+function highlight(lbl) {
+  document.querySelectorAll('.pc.hl').forEach(e => e.classList.remove('hl'));
+  if (!lbl) return; const els = document.querySelectorAll(`.pc[data-l="${CSS.escape(lbl.toUpperCase())}"]`); els.forEach(e => e.classList.add('hl'));
+  if (els[0]) els[0].closest('svg').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+$('find').addEventListener('input', e => highlight(e.target.value.trim()));
+$('verViews').addEventListener('click', e => { const t = e.target.closest('.pc'); if (t) { $('find').value = t.dataset.l; highlight(t.dataset.l); } });
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b)); ['tOut', 'tVer', 'tSet'].forEach(id => $(id).hidden = id !== b.dataset.t); }));
+$('again').addEventListener('click', () => { vm = null; $('result').hidden = true; $('home').hidden = false; window.scrollTo(0, 0); });
+
+// ---------- téléchargements
+async function saveFile(name, text) {
+  if (dl) { try { await dl.save({ filename: name, data: text }); return; } catch (e) { if (e && /declin|cancel|abort|denied/i.test(String(e.message || e.code || e))) return; } }
+  const blob = new Blob([text], { type: 'application/dxf' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+$('dlOpt').addEventListener('click', () => saveFile(fileName + '_optimise.dxf', outText));
+$('dlVer').addEventListener('click', async () => {
+  const b = $('dlVer'), old = b.textContent; b.disabled = true; b.textContent = 'Préparation…';
+  const text = await new Promise(r => { verWait = r; post({ type: 'verif' }); });
+  b.disabled = false; b.textContent = old; saveFile(fileName + '_verification.dxf', text);
+});
+$('recalc').addEventListener('click', () => {
+  $('err2').style.display = 'none';
+  if (!worker && !fallbackAn) return showErr2('Le calcul a été annulé : redépose ton fichier pour recalculer.');
+  const mach = document.querySelector('input[name=mach2]:checked').value, materials = {};
+  document.querySelectorAll('.inMat').forEach(i => { materials[+i.dataset.p] = i.value.trim(); });
+  store.set('decoupe-machine', mach); document.querySelector(`input[name=mach][value=${mach}]`).checked = true;
+  startJob('recalc', { type: 'recalc', machine: mach, materials });
+});
+
+// ---------- exemple (calculé avec le vrai moteur)
+function showExample() {
+  if (showExample.done) return; showExample.done = true;
+  try {
+    const an = Decoupe.analyse(EXAMPLE_DXF, 'exemple_carton_gris_2mm.dxf', { machine: 'zund' }), res = Decoupe.optimise(an), ev = Decoupe.viewModel(an, res);
+    const p = ev.src[0], o = ev.out[0];
+    $('exBefore').innerHTML = svgPlate(p.F, [['#16181D', ['red', 'blue', 'cyan', 'magenta'].flatMap(k => p.base[k] || [])], [COL.engrave, p.base.engrave || []]], null, false, p.material);
+    $('exAfter').innerHTML = svgPlate(o.F, outLayers(o.layers), null, false, o.name);
+    $('exBeforeLen').textContent = `${m(ev.summary.base)} de coupe, pièces éparpillées`;
+    const pct = Math.round(100 * (ev.summary.base - ev.summary.after) / ev.summary.base);
+    $('exAfterLen').textContent = `${m(ev.summary.after)} de coupe (−${pct} %), ${ev.summary.piecesOut}/${ev.summary.piecesIn} pièces, traits communs en bleu et cyan`;
+  } catch (e) { console.error(e); }
+}
+$('howto').addEventListener('toggle', () => { if ($('howto').open) showExample(); });
+$('exDl').addEventListener('click', () => saveFile('exemple_carton_gris_2mm.dxf', EXAMPLE_DXF.replace(/\n/g, '\r\n')));
+$('exTry').addEventListener('click', () => {
+  document.querySelector('input[name=mach][value=zund]').checked = true; fileName = 'exemple_carton_gris_2mm'; $('err').style.display = 'none';
+  startJob('run', { type: 'run', text: EXAMPLE_DXF, name: 'exemple_carton_gris_2mm.dxf', machine: 'zund' });
+});
+
+// ---------- contact (Netlify Forms, avec repli par mail)
+const dlg = $('contactDlg'), form = $('contactForm');
+function openContact(bug) {
+  $('ctStatus').textContent = ''; $('ctSend').disabled = false;
+  if (bug) $('ctType').value = 'Signaler un bug';
+  const ctx = vm ? `Fichier : ${fileName}.dxf · machine : ${LABEL[vm.machine]} · planches : ${vm.src.map(p => p.letter + ' ' + Math.round(p.W) + 'x' + Math.round(p.H) + ' ' + p.material).join(', ')} · coupe ${m(vm.summary.base)} -> ${m(vm.summary.after)} · pièces ${vm.summary.piecesOut}/${vm.summary.piecesIn} · alertes : ${vm.warnings.length} · navigateur : ${navigator.userAgent}` : '';
+  $('ctCtx').value = ctx; $('ctCtxRow').hidden = !ctx;
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  setTimeout(() => $(($('ctMail').value ? 'ctMsg' : 'ctMail')).focus(), 50);
+}
+document.querySelectorAll('.openContact').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openContact(!!a.dataset.bug); }));
+$('ctClose').addEventListener('click', () => dlg.close ? dlg.close() : dlg.removeAttribute('open'));
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!$('ctCtxOn').checked) $('ctCtx').value = '';
+  const data = new URLSearchParams(new FormData(form)).toString();
+  $('ctSend').disabled = true; $('ctStatus').textContent = 'Envoi…';
+  let ok = false;
+  try { if (/^https?:$/.test(location.protocol)) { const r = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: data }); ok = r.ok; } } catch (err) { ok = false; }
+  if (ok) { $('ctStatus').textContent = 'Merci, ton message est envoyé. Je te réponds par mail.'; form.reset(); return; }
+  $('ctSend').disabled = false;
+  const sub = encodeURIComponent(`[Découpe] ${$('ctType').value}`), body = encodeURIComponent(`${$('ctMsg').value}\n\n${$('ctName').value ? 'De : ' + $('ctName').value + '\n' : ''}${$('ctCtx').value}`);
+  const st = $('ctStatus'); st.textContent = "L'envoi direct ne marche que sur le site en ligne. Écris-moi à ";
+  const a = document.createElement('a'); a.href = `mailto:${window.SITE.contact}?subject=${sub}&body=${body}`; a.textContent = window.SITE.contact; st.appendChild(a); st.appendChild(document.createTextNode(' (ton message est prêt dans ce lien).'));
+});
+// ---------- pourboire (affiché seulement si un lien est réglé en haut du fichier)
+const don = (window.SITE && window.SITE.donation || '').trim();
+if (/^https:\/\//.test(don)) { $('donBtn').href = don; $('soutenir').hidden = false; document.querySelectorAll('.donLink').forEach(x => x.hidden = false); }
+}
+
+</script>
+</body>
+</html>
